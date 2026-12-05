@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>NOTE CATCHER</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="game-header">
+        <div class="brand">
+          <span class="brand-badge" aria-hidden="true">&#9835;</span>
+          <div class="brand-text">
+            <span class="brand-title">NOTE CATCHER</span>
+            <p class="subtitle">5 Musical Worlds &bull; Rhythm Arcade</p>
+          </div>
+        </div>
+
+        <div class="hud-bar" aria-label="Game status overview">
+          <div class="hud-pill">
+            <span class="hud-label">Level</span>
+            <span id="hud-level" class="hud-value">1</span>
+          </div>
+          <div class="hud-pill">
+            <span class="hud-label">Mode</span>
+            <span id="hud-difficulty" class="hud-value hud-difficulty is-normal">NORMAL</span>
+          </div>
+          <div class="hud-pill">
+            <span class="hud-label">Round</span>
+            <span id="hud-round" class="hud-value hud-round">1/3</span>
+          </div>
+          <div class="hud-pill">
+            <span class="hud-label">Score</span>
+            <span id="hud-score" class="hud-value hud-score">0</span>
+          </div>
+          <div class="hud-pill">
+            <span class="hud-label">Acc</span>
+            <span id="hud-accuracy" class="hud-value hud-caught">100%</span>
+          </div>
+          <div class="hud-pill">
+            <span class="hud-label">Time</span>
+            <span id="hud-timer" class="hud-value hud-timer">01:30</span>
+          </div>
+          <div class="hud-pill">
+            <span class="hud-label">Status</span>
+            <span id="hud-status" class="hud-value">menu</span>
+          </div>
+        </div>
+      </header>
+
+      <main class="stage-wrapper">
+        <div class="canvas-frame">
+          <canvas
+            id="gameCanvas"
+            width="960"
+            height="540"
+            aria-label="NOTE CATCHER game stage"
+          >
+            Your browser does not support the HTML5 Canvas element.
+          </canvas>
+
+          <div id="stageOverlay" class="stage-overlay">
+            <!-- Main Start Screen -->
+            <section
+              id="menuScreen"
+              class="screen-panel menu-screen"
+              aria-labelledby="menuTitle"
+            >
+              <div class="arcade-emblem" aria-hidden="true">
+                <span class="emblem-note pink">&#9834;</span>
+                <span class="emblem-note cyan">&#9835;</span>
+                <span class="emblem-note gold">&#9836;</span>
+              </div>
+
+              <h1 id="menuTitle" class="game-title">NOTE CATCHER</h1>
+              <p id="menuSubtitle" class="game-subtitle">Catch the Rhythm!</p>
+
+              <div class="world-selector" role="group" aria-label="Select world">
+                <button
+                  id="selectWorld1Btn"
+                  type="button"
+                  class="world-chip is-selected"
+                  data-level="1"
+                >
+                  1. Melody Garden
+                </button>
+                <button
+                  id="selectWorld2Btn"
+                  type="button"
+                  class="world-chip"
+                  data-level="2"
+                >
+                  2. Neon Beat City
+                </button>
+                <button
+                  id="selectWorld3Btn"
+                  type="button"
+                  class="world-chip"
+                  data-level="3"
+                >
+                  3. Echo Forest
+                </button>
+                <button
+                  id="selectWorld4Btn"
+                  type="button"
+                  class="world-chip"
+                  data-level="4"
+                >
+                  4. Cosmic Rhythm
+                </button>
+                <button
+                  id="selectWorld5Btn"
+                  type="button"
+                  class="world-chip"
+                  data-level="5"
+                >
+                  5. The Final Symphony
+                </button>
+              </div>
+
+              <div
+                id="difficultySelector"
+                class="difficulty-selector"
+                role="group"
+                aria-label="Difficulty selection"
+              >
+                <button
+                  id="difficultyEasyBtn"
+                  type="button"
+                  class="difficulty-card is-easy"
+                  data-difficulty="easy"
+                  aria-pressed="false"
+                >
+                  <span class="diff-name">EASY</span>
+                  <span class="diff-desc">Slower notes · More time</span>
+                </button>
+                <button
+                  id="difficultyNormalBtn"
+                  type="button"
+                  class="difficulty-card is-normal is-selected"
+                  data-difficulty="normal"
+                  aria-pressed="true"
+                >
+                  <span class="diff-name">NORMAL</span>
+                  <span class="diff-desc">Balanced standard rhythm</span>
+                </button>
+                <button
+                  id="difficultyHardBtn"
+                  type="button"
+                  class="difficulty-card is-hard"
+                  data-difficulty="hard"
+                  aria-pressed="false"
+                >
+                  <span class="diff-name">HARD</span>
+                  <span class="diff-desc">Fast notes · Strict limits</span>
+                </button>
+              </div>
+
+              <div class="menu-actions" role="group" aria-label="Main menu actions">
+                <button id="playBtn" type="button" class="arcade-btn btn-play">
+                  <span class="btn-icon" aria-hidden="true">&#9654;</span>
+                  <span>PLAY</span>
+                </button>
+
+                <button
+                  id="instructionsBtn"
+                  type="button"
+                  class="arcade-btn btn-secondary"
+                >
+                  <span class="btn-icon" aria-hidden="true">&#9833;</span>
+                  <span>INSTRUCTIONS</span>
+                </button>
+
+                <button
+                  id="soundBtn"
+                  type="button"
+                  class="arcade-btn btn-sound"
+                  aria-pressed="true"
+                >
+                  <span class="btn-icon" aria-hidden="true">&#9836;</span>
+                  <span id="soundBtnLabel">SOUND ON</span>
+                </button>
+
+                <button
+                  id="audioSettingsBtn"
+                  type="button"
+                  class="arcade-btn btn-secondary"
+                >
+                  <span class="btn-icon" aria-hidden="true">&#9835;</span>
+                  <span>AUDIO SETTINGS</span>
+                </button>
+              </div>
+            </section>
+
+            <!-- Audio & Volume Settings Screen -->
+            <section
+              id="audioSettingsPanel"
+              class="screen-panel info-card result-card"
+              aria-labelledby="audioSettingsHeading"
+              hidden
+            >
+              <span class="panel-tag">AUDIO &amp; RHYTHM</span>
+              <h2 id="audioSettingsHeading" class="panel-title">
+                Sound &amp; Volume Settings
+              </h2>
+
+              <div class="audio-settings-grid">
+                <div class="audio-setting-row">
+                  <span class="audio-setting-label">&#9835; Background Music</span>
+                  <button
+                    id="menuMusicToggleBtn"
+                    type="button"
+                    class="arcade-btn btn-secondary btn-compact-toggle"
+                    aria-pressed="true"
+                  >
+                    MUSIC ON
+                  </button>
+                </div>
+
+                <label class="audio-slider-row" for="menuMusicVolSlider">
+                  <span class="audio-slider-header">
+                    <span>Music Volume</span>
+                    <span id="menuMusicVolValue" class="audio-vol-readout">70%</span>
+                  </span>
+                  <input
+                    id="menuMusicVolSlider"
+                    type="range"
+                    min="0"
+                    max="100"
+                    step="5"
+                    value="70"
+                    class="audio-range"
+                  />
+                </label>
+
+                <div class="audio-setting-row">
+                  <span class="audio-setting-label">&#9834; Sound Effects</span>
+                  <button
+                    id="menuSfxToggleBtn"
+                    type="button"
+                    class="arcade-btn btn-secondary btn-compact-toggle"
+                    aria-pressed="true"
+                  >
+                    SFX ON
+                  </button>
+                </div>
+
+                <label class="audio-slider-row" for="menuSfxVolSlider">
+                  <span class="audio-slider-header">
+                    <span>Effects Volume</span>
+                    <span id="menuSfxVolValue" class="audio-vol-readout">80%</span>
+                  </span>
+                  <input
+                    id="menuSfxVolSlider"
+                    type="range"
+                    min="0"
+                    max="100"
+                    step="5"
+                    value="80"
+                    class="audio-range"
+                  />
+                </label>
+              </div>
+
+              <button
+                id="backFromAudioBtn"
+                type="button"
+                class="arcade-btn btn-secondary btn-back"
+              >
+                &larr; BACK
+              </button>
+            </section>
+
+            <!-- Instructions Panel -->
+            <section
+              id="instructionsPanel"
+              class="screen-panel info-card"
+              aria-labelledby="instructionsHeading"
+              hidden
+            >
+              <span class="panel-tag">HOW TO PLAY</span>
+              <h2 id="instructionsHeading" class="panel-title">
+                Master the Five Musical Worlds
+              </h2>
+
+              <ul id="instructionsList" class="instructions-list"></ul>
+
+              <button
+                id="backFromInstructionsBtn"
+                type="button"
+                class="arcade-btn btn-secondary btn-back"
+              >
+                &larr; BACK
+              </button>
+            </section>
+
+            <!-- Gameplay Progress Banner (Level 1 Sequence / Level 2 Lanes) -->
+            <section
+              id="levelHudBanner"
+              class="screen-panel info-card level-banner"
+              aria-label="Active level progress"
+              hidden
+            >
+              <div class="level-banner-top">
+                <div class="level-meta">
+                  <span id="levelWorldTag" class="panel-tag world-tag">LEVEL 1 &bull; MELODY GARDEN</span>
+                  <span id="roundLabel" class="meta-badge">Round 1 / 3</span>
+                  <span id="beatIndicatorPill" class="meta-badge beat-badge">&#9834; 92 BPM</span>
+                  <span id="progressLabel" class="meta-badge" hidden>Notes: 0 / 6</span>
+                  <span id="comboLabel" class="meta-badge combo-badge" hidden>Combo: 0</span>
+                  <span id="mistakesLabel" class="meta-badge mistakes-badge">Mistakes: 0 / 5</span>
+                  <span id="missedLabel" class="meta-badge">Missed: 0</span>
+                </div>
+                <div class="banner-controls">
+                  <button
+                    id="pauseBtn"
+                    type="button"
+                    class="arcade-btn btn-secondary btn-back-compact"
+                    hidden
+                  >
+                    PAUSE
+                  </button>
+                  <button
+                    id="backFromLevelBtn"
+                    type="button"
+                    class="arcade-btn btn-secondary btn-back-compact"
+                  >
+                    &larr; MENU
+                  </button>
+                </div>
+              </div>
+
+              <div id="sequenceRow" class="sequence-row">
+                <span class="sequence-caption">Catch Sequence:</span>
+                <div id="sequencePills" class="sequence-pills" aria-live="polite"></div>
+              </div>
+
+              <div id="laneRow" class="sequence-row" hidden>
+                <span class="sequence-caption">Active Lane:</span>
+                <div id="lanePills" class="sequence-pills" aria-live="polite"></div>
+              </div>
+
+              <div id="memoryRow" class="memory-row" hidden>
+                <p id="memoryFeedback" class="memory-feedback" aria-live="polite">
+                  Watch and memorize the melody!
+                </p>
+                <div id="memorySlots" class="sequence-pills"></div>
+              </div>
+
+              <div id="cosmicRow" class="cosmic-row" hidden>
+                <div class="cosmic-status-line">
+                  <span id="gravityIndicator" class="meta-badge gravity-badge">
+                    Gravity: NORMAL &darr;
+                  </span>
+                  <span id="cosmicFeedback" class="cosmic-feedback" aria-live="polite">
+                    Follow the curved starlight paths!
+                  </span>
+                </div>
+                <div class="cosmic-progress-track" aria-label="Round note progress">
+                  <div id="cosmicProgressFill" class="cosmic-progress-fill"></div>
+                </div>
+              </div>
+
+              <div id="finalProgressRow" class="cosmic-row" hidden>
+                <div class="cosmic-status-line">
+                  <span id="finalStageFeedback" class="cosmic-feedback royal-feedback" aria-live="polite">
+                    Perform all 4 stages and the Final Boss Melody!
+                  </span>
+                  <span id="finalStagesDoneLabel" class="meta-badge">Stages: 0 / 4</span>
+                </div>
+                <div class="cosmic-progress-track" aria-label="Overall Final Symphony progress">
+                  <div id="finalOverallProgressFill" class="cosmic-progress-fill royal-progress-fill"></div>
+                </div>
+              </div>
+
+              <div id="powerUpBar" class="powerup-bar" aria-live="polite" hidden>
+                <span id="slowMoPill" class="powerup-pill is-slowmo" hidden>
+                  Slow-Mo: 5.0s
+                </span>
+                <span id="shieldPill" class="powerup-pill is-shield" hidden>
+                  Shield Active
+                </span>
+                <span id="powerUpMsgPill" class="powerup-pill is-msg" hidden>
+                  Bonus!
+                </span>
+              </div>
+            </section>
+
+            <!-- Final Performance Introduction Screen -->
+            <section
+              id="finalIntroScreen"
+              class="screen-panel info-card result-card royal-card"
+              aria-labelledby="finalIntroTitle"
+              hidden
+            >
+              <span class="panel-tag world-tag">LEVEL 5 &bull; GRAND FINALE</span>
+              <h2 id="finalIntroTitle" class="panel-title level-title royal-title">
+                THE FINAL SYMPHONY
+              </h2>
+              <p class="level-copy">
+                The magical music world is nearly restored! Step into the Royal Castle and perform all four musical trials plus the Final Boss Melody.
+              </p>
+              <div class="result-stats">
+                <div class="stat-box">
+                  <span class="stat-label">Objective</span>
+                  <span class="stat-value">4 Stages + Melody</span>
+                </div>
+                <div class="stat-box">
+                  <span class="stat-label">Max Mistakes</span>
+                  <span id="finalIntroMistakes" class="stat-value">6</span>
+                </div>
+                <div class="stat-box">
+                  <span class="stat-label">Time Limit</span>
+                  <span class="stat-value">02:30</span>
+                </div>
+              </div>
+              <div class="result-actions">
+                <button id="startPerformanceBtn" type="button" class="arcade-btn btn-play">
+                  START PERFORMANCE
+                </button>
+                <button id="backFromFinalIntroBtn" type="button" class="arcade-btn btn-secondary">
+                  &larr; MAIN MENU
+                </button>
+              </div>
+            </section>
+
+            <!-- Pause Screen -->
+            <section
+              id="pauseScreen"
+              class="screen-panel info-card result-card"
+              aria-labelledby="pauseHeading"
+              hidden
+            >
+              <span class="panel-tag">PAUSED</span>
+              <h2 id="pauseHeading" class="panel-title level-title">
+                Game Paused
+              </h2>
+              <p class="level-copy">Catch your breath and tune your audio anytime.</p>
+
+              <div class="audio-settings-grid audio-settings-compact" aria-label="In-game audio settings">
+                <div class="audio-setting-row">
+                  <span class="audio-setting-label">&#9835; Music</span>
+                  <button
+                    id="pauseMusicToggleBtn"
+                    type="button"
+                    class="arcade-btn btn-secondary btn-compact-toggle"
+                    aria-pressed="true"
+                  >
+                    MUSIC ON
+                  </button>
+                </div>
+                <label class="audio-slider-row" for="pauseMusicVolSlider">
+                  <span class="audio-slider-header">
+                    <span>Music Vol</span>
+                    <span id="pauseMusicVolValue" class="audio-vol-readout">70%</span>
+                  </span>
+                  <input
+                    id="pauseMusicVolSlider"
+                    type="range"
+                    min="0"
+                    max="100"
+                    step="5"
+                    value="70"
+                    class="audio-range"
+                  />
+                </label>
+                <div class="audio-setting-row">
+                  <span class="audio-setting-label">&#9834; Sound FX</span>
+                  <button
+                    id="pauseSfxToggleBtn"
+                    type="button"
+                    class="arcade-btn btn-secondary btn-compact-toggle"
+                    aria-pressed="true"
+                  >
+                    SFX ON
+                  </button>
+                </div>
+                <label class="audio-slider-row" for="pauseSfxVolSlider">
+                  <span class="audio-slider-header">
+                    <span>SFX Vol</span>
+                    <span id="pauseSfxVolValue" class="audio-vol-readout">80%</span>
+                  </span>
+                  <input
+                    id="pauseSfxVolSlider"
+                    type="range"
+                    min="0"
+                    max="100"
+                    step="5"
+                    value="80"
+                    class="audio-range"
+                  />
+                </label>
+              </div>
+
+              <div class="result-actions">
+                <button id="resumeBtn" type="button" class="arcade-btn btn-play">
+                  RESUME
+                </button>
+                <button id="retryFromPauseBtn" type="button" class="arcade-btn btn-secondary">
+                  RETRY LEVEL
+                </button>
+                <button id="menuFromPauseBtn" type="button" class="arcade-btn btn-secondary">
+                  MAIN MENU
+                </button>
+              </div>
+            </section>
+
+            <!-- Level Complete Screen -->
+            <section
+              id="levelCompleteScreen"
+              class="screen-panel info-card result-card"
+              aria-labelledby="completeHeading"
+              hidden
+            >
+              <span id="completeTag" class="panel-tag world-tag">LEVEL 1 COMPLETE!</span>
+              <h2 id="completeHeading" class="panel-title level-title">
+                Melody Garden Cleared
+              </h2>
+              <div id="completeStars" class="stars-row" aria-label="Star rating"></div>
+
+              <div class="result-stats">
+                <div class="stat-box">
+                  <span class="stat-label">Final Score</span>
+                  <span id="completeScore" class="stat-value">0</span>
+                </div>
+                <div class="stat-box">
+                  <span class="stat-label">Accuracy</span>
+                  <span id="completeAccuracy" class="stat-value">100%</span>
+                </div>
+                <div class="stat-box">
+                  <span class="stat-label">Caught / Missed</span>
+                  <span id="completeCounts" class="stat-value">0 / 0</span>
+                </div>
+              </div>
+
+              <div class="result-actions">
+                <button id="nextLevelBtn" type="button" class="arcade-btn btn-play">
+                  NEXT LEVEL &rarr;
+                </button>
+                <button id="replayLevelBtn" type="button" class="arcade-btn btn-secondary">
+                  REPLAY
+                </button>
+                <button id="menuFromCompleteBtn" type="button" class="arcade-btn btn-secondary">
+                  MAIN MENU
+                </button>
+              </div>
+            </section>
+
+            <!-- Level 1 Failed Screen -->
+            <section
+              id="levelFailedScreen"
+              class="screen-panel info-card result-card fail-card"
+              aria-labelledby="failHeading"
+              hidden
+            >
+              <span class="panel-tag fail-tag">LEVEL FAILED</span>
+              <h2 id="failHeading" class="panel-title">
+                Melody Interrupted
+              </h2>
+              <p id="failReason" class="level-copy">Keep practicing the rhythm!</p>
+
+              <div class="result-stats">
+                <div class="stat-box">
+                  <span class="stat-label">Score</span>
+                  <span id="failScore" class="stat-value">0</span>
+                </div>
+                <div class="stat-box">
+                  <span class="stat-label">Accuracy</span>
+                  <span id="failAccuracy" class="stat-value">100%</span>
+                </div>
+                <div id="failStagesBox" class="stat-box" hidden>
+                  <span class="stat-label">Stages Done</span>
+                  <span id="failStages" class="stat-value">0 / 4</span>
+                </div>
+                <div id="failMistakesBox" class="stat-box" hidden>
+                  <span class="stat-label">Mistakes</span>
+                  <span id="failMistakes" class="stat-value">0</span>
+                </div>
+              </div>
+
+              <div class="result-actions">
+                <button id="retryLevelBtn" type="button" class="arcade-btn btn-play">
+                  RETRY
+                </button>
+                <button id="menuFromFailBtn" type="button" class="arcade-btn btn-secondary">
+                  MAIN MENU
+                </button>
+              </div>
+            </section>
+
+            <!-- Final Symphony Victory & Celebration Screen -->
+            <section
+              id="finalVictoryScreen"
+              class="screen-panel info-card result-card royal-card"
+              aria-labelledby="victoryTitle"
+              hidden
+            >
+              <span class="panel-tag world-tag">GAME COMPLETED!</span>
+              <h2 id="victoryTitle" class="panel-title level-title royal-title">
+                THE MUSIC WORLD IS RESTORED!
+              </h2>
+              <div id="victoryStars" class="stars-row" aria-label="Final star rating"></div>
+
+              <div class="result-stats">
+                <div class="stat-box">
+                  <span class="stat-label">Final Score</span>
+                  <span id="victoryScore" class="stat-value">0</span>
+                </div>
+                <div class="stat-box">
+                  <span class="stat-label">Collected</span>
+                  <span id="victoryNotes" class="stat-value">0</span>
+                </div>
+                <div class="stat-box">
+                  <span class="stat-label">Accuracy</span>
+                  <span id="victoryAccuracy" class="stat-value">100%</span>
+                </div>
+                <div class="stat-box">
+                  <span class="stat-label">Mistakes</span>
+                  <span id="victoryMistakes" class="stat-value">0</span>
+                </div>
+                <div class="stat-box">
+                  <span class="stat-label">Best Combo</span>
+                  <span id="victoryBestCombo" class="stat-value">0</span>
+                </div>
+              </div>
+
+              <div class="result-actions">
+                <button id="playAgainBtn" type="button" class="arcade-btn btn-play">
+                  PLAY AGAIN
+                </button>
+                <button id="levelSelectFromVictoryBtn" type="button" class="arcade-btn btn-secondary">
+                  LEVEL SELECTION
+                </button>
+                <button id="menuFromVictoryBtn" type="button" class="arcade-btn btn-secondary">
+                  MAIN MENU
+                </button>
+              </div>
+            </section>
+
+            <!-- Level 5 Placeholder Screen -->
+            <section
+              id="level5PlaceholderScreen"
+              class="screen-panel info-card result-card"
+              aria-labelledby="level5Heading"
+              hidden
+            >
+              <span class="panel-tag">LEVEL 5</span>
+              <h2 id="level5Heading" class="panel-title level-title">
+                The Final Symphony &ndash; Coming Soon
+              </h2>
+              <p class="level-copy">
+                The grand musical castle challenge awaits in the final phase!
+              </p>
+              <button
+                id="backFromLevel5Btn"
+                type="button"
+                class="arcade-btn btn-secondary btn-back"
+              >
+                &larr; BACK TO MENU
+              </button>
+            </section>
+          </div>
+        </div>
+
+        <!-- Echo Forest Musical Note Pads (Level 3) -->
+        <div
+          id="memoryPadRow"
+          class="memory-pad-row"
+          role="group"
+          aria-label="Echo Forest musical note pads"
+          hidden
+        ></div>
+
+        <!-- Mobile & Pointer Touch Controls -->
+        <div
+          id="touchControls"
+          class="touch-controls"
+          role="group"
+          aria-label="Player movement touch controls"
+          hidden
+        >
+          <button
+            id="touchLeftBtn"
+            type="button"
+            class="arcade-btn touch-btn"
+            aria-label="Move Left"
+          >
+            <span aria-hidden="true">&#9664;</span>
+            <span>LEFT</span>
+          </button>
+          <button
+            id="touchRightBtn"
+            type="button"
+            class="arcade-btn touch-btn"
+            aria-label="Move Right"
+          >
+            <span>RIGHT</span>
+            <span aria-hidden="true">&#9654;</span>
+          </button>
+        </div>
+      </main>
+
+      <footer class="game-footer">
+        <span>Phase 12 &ndash; Sound and Rhythm System</span>
+        <span class="footer-dot" aria-hidden="true">&bull;</span>
+        <span>5 Musical Worlds &bull; HTML5 Canvas</span>
+      </footer>
+    </div>
+
+    <script type="module" src="./game.js"></script>
+  </body>
+</html>
