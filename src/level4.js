@@ -26,6 +26,23 @@ import {
   getScaledNoteSpeed,
 } from './difficulty.js';
 import { calculateAccuracy, calculateStars } from './level1.js';
+import {
+  addScore,
+  finalizeLevelCompletion,
+  resetCombo,
+  resetLevelScoring,
+  subtractScore,
+  syncAccuracyState,
+  updateCombo,
+} from './scoring.js';
+import { checkAchievements } from './achievements.js';
+import {
+  checkGameOver,
+  registerMistake,
+  resetHealth,
+  restoreHealth,
+  triggerGameOver,
+} from './health.js';
 
 export const LEVEL4_TIME_LIMIT = 95;
 export const LEVEL4_MAX_MISTAKES = 5;
@@ -472,7 +489,8 @@ export function startLevel4(state) {
   state.performanceStarted = false;
   state.performanceCompleted = false;
   state.finalVictory = false;
-  state.score = 0;
+  resetLevelScoring(state);
+  resetHealth(state, state.selectedDifficulty, 4);
   state.timer = 0;
   state.caughtNotes = 0;
   state.missedNotes = 0;
@@ -606,19 +624,13 @@ export function spawnLevel4Note(state, options = {}) {
  * @param {string} reason
  */
 function failLevel4(state, reason) {
-  state.status = 'level-failed';
-  state.failReason = reason;
-  state.activeNotes = [];
-  state.gravityShiftActive = false;
-  state.gravityDirection = 'normal';
-  state.accuracy = calculateAccuracy(
+  triggerGameOver(state, reason);
+  syncAccuracyState(
+    state,
     state.correctCatches,
     state.incorrectCatches,
     state.missedNotes
   );
-  if (state.player) {
-    state.player.direction = 'idle';
-  }
 }
 
 /**
@@ -737,18 +749,23 @@ export function updateLevel4(
         obs.hitFlash = 1;
         state.playerInvulnTimer = PLAYER_INVULN_DURATION;
 
-        if (tryConsumeShield(state, 'Cosmic Obstacle')) {
+        const obsMistake = registerMistake(state, {
+          kind: 'obstacle',
+          reason: 'Too many cosmic collisions!',
+          eventId: `l4-obs-${obs.id || 0}-${Math.round((state.timer || 0) * 100)}`,
+          scorePenalty: 5,
+        });
+        if (obsMistake.protectedByShield) {
           state.cosmicFeedback = 'Shield blocked the cosmic obstacle!';
           events.shieldBlocked = true;
           break;
         }
-
-        state.incorrectCatches += 1;
-        state.score = Math.max(0, state.score - 5);
-        state.cosmicFeedback = 'Hit a cosmic obstacle! -5 pts';
-        events.obstacleHit = true;
-
-        if (state.incorrectCatches >= state.maxMistakes) {
+        if (!obsMistake.ignoredDuplicate) {
+          state.incorrectCatches += 1;
+          state.cosmicFeedback = 'Hit a cosmic obstacle! -5 pts';
+          events.obstacleHit = true;
+        }
+        if (obsMistake.gameOver || checkGameOver(state)) {
           failLevel4(state, 'Too many cosmic collisions!');
           events.levelFailed = true;
           return events;
@@ -798,6 +815,7 @@ export function updateLevel4(
       };
 
       if (note.isCollectible) {
+        updateCombo(state);
         const effect = applyCollectedNoteEffect(state, note);
         state.caughtNotes += 1;
         state.correctCatches += 1;
@@ -805,21 +823,28 @@ export function updateLevel4(
         events.caughtType = effect.soundEffect;
         events.popupText = effect.popupText;
         events.popupColor = effect.popupColor;
+        checkAchievements(state);
 
         if (state.collectedNotes >= state.requiredNotes) {
           roundJustCompleted = true;
           break;
         }
-      } else if (tryConsumeShield(state, 'Red Note')) {
-        events.shieldBlocked = true;
-        events.caughtType = 'shield-block';
       } else {
-        state.incorrectCatches += 1;
-        state.score = Math.max(0, state.score - 5);
-        events.caughtType = 'wrong';
-
-        if (state.incorrectCatches >= state.maxMistakes) {
-          failLevel4(state, 'Too many incorrect notes caught!');
+        const noteMistake = registerMistake(state, {
+          kind: 'red-hazard',
+          reason: 'Too many incorrect notes caught!',
+          eventId: note.id ? `l4-catch-${note.id}` : null,
+          scorePenalty: 5,
+        });
+        if (noteMistake.protectedByShield) {
+          events.shieldBlocked = true;
+          events.caughtType = 'shield-block';
+        } else if (!noteMistake.ignoredDuplicate) {
+          state.incorrectCatches += 1;
+          events.caughtType = 'wrong';
+        }
+        if (noteMistake.gameOver || checkGameOver(state)) {
+          failLevel4(state, state.failReason || 'Too many incorrect notes caught!');
           events.levelFailed = true;
           return events;
         }
@@ -829,7 +854,17 @@ export function updateLevel4(
 
     if (note.y >= stageHeight) {
       if (note.isCollectible) {
-        state.missedNotes += 1;
+        const missRes = registerMistake(state, {
+          kind: 'missed-note',
+          reason: 'Missed too many cosmic notes!',
+          eventId: note.id ? `l4-miss-${note.id}` : null,
+          scorePenalty: 0,
+        });
+        if (missRes.gameOver) {
+          failLevel4(state, state.failReason || 'Missed too many cosmic notes!');
+          events.levelFailed = true;
+          return events;
+        }
       }
       continue;
     }
@@ -837,17 +872,20 @@ export function updateLevel4(
     remainingNotes.push(note);
   }
 
-  state.accuracy = calculateAccuracy(
+  syncAccuracyState(
+    state,
     state.correctCatches,
     state.incorrectCatches,
     state.missedNotes
   );
 
   if (roundJustCompleted) {
-    state.score += roundConfig.completionBonus;
+    addScore(state, roundConfig.completionBonus, { applyCombo: false, isPureBonus: true });
     events.roundCompleted = true;
 
     if (state.currentRound < state.totalRounds) {
+      restoreHealth(state, 1, `L4-R${state.currentRound}`);
+      state.currentRoundMistakes = 0;
       const nextRound = getLevel4RoundConfig(state.currentRound + 1);
       const nextDiff = applyDifficultyForLevel(state, 4, nextRound.round);
       state.currentRound = nextRound.round;
@@ -888,6 +926,7 @@ export function updateLevel4(
       if (!state.levelsCompleted.includes(4)) {
         state.levelsCompleted.push(4);
       }
+      finalizeLevelCompletion(state);
       if (state.player) {
         state.player.direction = 'idle';
       }

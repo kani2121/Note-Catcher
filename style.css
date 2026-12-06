@@ -1180,3 +1180,312 @@ body {
   cursor: pointer;
   height: 20px;
 }
+
+.hud-combo {
+  color: var(--accent-gold);
+}
+
+.hud-best {
+  color: #a78bfa;
+}
+
+.achievement-toast {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  z-index: 30;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.55rem 0.9rem;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 209, 102, 0.72);
+  background: rgba(14, 11, 38, 0.94);
+  box-shadow: 0 10px 26px rgba(5, 4, 20, 0.65), 0 0 18px rgba(255, 209, 102, 0.3);
+  pointer-events: none;
+  animation: panelFadeIn 0.25s ease;
+}
+
+.achievement-toast[hidden] {
+  display: none;
+}
+
+.achievement-icon {
+  font-size: 1.25rem;
+  line-height: 1;
+}
+
+.achievement-copy {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+}
+
+.achievement-kicker {
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent-gold);
+}
+
+.achievement-title {
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: var(--text-main);
+}
+
+.rating-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+}
+
+.rating-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.42rem 0.95rem;
+  border-radius: 14px;
+  border: 2px solid var(--accent-gold);
+  background: rgba(255, 209, 102, 0.14);
+  animation: ratingPop 0.35s ease;
+}
+
+.rating-badge .rating-letter {
+  font-size: 1.55rem;
+  font-weight: 900;
+  line-height: 1;
+  color: var(--accent-gold);
+}
+
+.rating-badge .rating-caption {
+  font-size: 0.85rem;
+  font-weight: 800;
+  color: var(--text-main);
+}
+
+.rating-badge.is-grade-a {
+  border-color: var(--accent-cyan);
+  background: rgba(56, 242, 229, 0.14);
+}
+
+.rating-badge.is-grade-a .rating-letter {
+  color: var(--accent-cyan);
+}
+
+.rating-badge.is-grade-b {
+  border-color: #a78bfa;
+  background: rgba(167, 139, 250, 0.14);
+}
+
+.rating-badge.is-grade-b .rating-letter {
+  color: #c4b5fd;
+}
+
+.rating-badge.is-grade-c {
+  border-color: #94a3b8;
+  background: rgba(148, 163, 184, 0.14);
+}
+
+.rating-badge.is-grade-c .rating-letter {
+  color: #cbd5e1;
+}
+
+.highscore-badge {
+  padding: 0.34rem 0.78rem;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: #09061a;
+  background: linear-gradient(135deg, var(--accent-gold), #f472b6);
+  box-shadow: 0 0 14px rgba(255, 209, 102, 0.45);
+}
+
+.summary-achievements {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: 12px;
+  background: rgba(11, 10, 32, 0.75);
+  border: 1px solid rgba(157, 123, 255, 0.3);
+}
+
+.achievement-chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.35rem;
+}
+
+.achievement-chip {
+  padding: 0.24rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--accent-gold);
+  border: 1px solid rgba(255, 209, 102, 0.45);
+  background: rgba(255, 209, 102, 0.1);
+}
+
+@keyframes ratingPop {
+  0% {
+    transform: scale(0.75);
+    opacity: 0;
+  }
+  70% {
+    transform: scale(1.07);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.hud-health {
+  color: #fb7185;
+  letter-spacing: 0.04em;
+}
+
+.hud-pill.is-low-health {
+  border-color: #fb7185;
+  background: rgba(159, 18, 57, 0.35);
+  box-shadow: 0 0 16px rgba(251, 113, 133, 0.45);
+  animation: lowHealthPulse 1.1s ease-in-out infinite;
+}
+
+.hud-pill.is-low-health .hud-health {
+  color: #fecdd3;
+}
+
+.low-health-badge {
+  border-color: #fb7185;
+  background: rgba(190, 18, 60, 0.35);
+  color: #ffe4e6;
+  font-weight: 900;
+  animation: lowHealthPulse 1.1s ease-in-out infinite;
+}
+
+@keyframes lowHealthPulse {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.92;
+  }
+  50% {
+    transform: scale(1.04);
+    opacity: 1;
+  }
+}
+
+.hud-world-name {
+  font-size: 0.85rem;
+  color: var(--accent-cyan);
+  white-space: nowrap;
+}
+
+.hud-pause-btn {
+  width: auto;
+  padding: 0.45rem 0.85rem;
+  font-size: 0.78rem;
+  border-radius: 999px;
+  border-color: rgba(56, 242, 229, 0.48);
+  background: rgba(20, 17, 56, 0.9);
+}
+
+.hud-value.is-bump {
+  transform: scale(1.1);
+  transition: transform 0.14s ease;
+}
+
+.hud-pill.is-low-time {
+  border-color: #fbbf24;
+  background: rgba(180, 83, 9, 0.35);
+  box-shadow: 0 0 14px rgba(251, 191, 36, 0.45);
+  animation: lowHealthPulse 1s ease-in-out infinite;
+}
+
+.hud-pill.is-low-time .hud-timer {
+  color: #fde68a;
+}
+
+.shield-hud-badge {
+  border-color: rgba(74, 222, 128, 0.75);
+  background: rgba(20, 83, 45, 0.4);
+  color: #bbf7d0;
+}
+
+.objective-row {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.32rem;
+}
+
+.objective-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.objective-copy {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.level-progress-track {
+  width: 100%;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.level-progress-fill {
+  width: 0%;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent-cyan), var(--accent-gold), var(--accent-pink));
+  transition: width 0.2s ease;
+}
+
+@media (max-width: 960px) {
+  .game-header {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .hud-bar {
+    width: 100%;
+    justify-content: flex-start;
+  }
+}
+
+@media (max-height: 520px) and (orientation: landscape) {
+  body {
+    padding: 0.45rem;
+  }
+
+  .game-header {
+    padding: 0.45rem 0.75rem;
+    gap: 0.45rem;
+  }
+
+  .canvas-frame {
+    min-height: 360px;
+  }
+
+  .level-banner {
+    padding: 0.45rem 0.7rem;
+    gap: 0.35rem;
+  }
+}

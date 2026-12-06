@@ -24,6 +24,23 @@ import {
   getScaledNoteSpeed,
 } from './difficulty.js';
 import { calculateAccuracy, calculateStars } from './level1.js';
+import {
+  addScore,
+  finalizeLevelCompletion,
+  resetCombo,
+  resetLevelScoring,
+  subtractScore,
+  syncAccuracyState,
+  updateCombo,
+} from './scoring.js';
+import { checkAchievements } from './achievements.js';
+import {
+  checkGameOver,
+  registerMistake,
+  resetHealth,
+  restoreHealth,
+  triggerGameOver,
+} from './health.js';
 
 export const LEVEL2_TIME_LIMIT = 90;
 export const LEVEL2_TOTAL_LANES = 4;
@@ -136,7 +153,8 @@ export function startLevel2(state) {
 
   state.currentLevel = 2;
   state.status = 'playing';
-  state.score = 0;
+  resetLevelScoring(state);
+  resetHealth(state, state.selectedDifficulty, 2);
   state.timer = 0;
   state.caughtNotes = 0;
   state.missedNotes = 0;
@@ -369,17 +387,13 @@ export function spawnLevel2Wave(state, lastLane = null, randomFn = Math.random) 
  * @param {string} reason
  */
 function failLevel2(state, reason) {
-  state.status = 'level-failed';
-  state.failReason = reason;
-  state.activeNotes = [];
-  state.accuracy = calculateAccuracy(
+  triggerGameOver(state, reason);
+  syncAccuracyState(
+    state,
     state.correctCatches,
     state.incorrectCatches,
     state.missedNotes
   );
-  if (state.player) {
-    state.player.direction = 'idle';
-  }
 }
 
 /**
@@ -423,21 +437,29 @@ export function updateLevel2(state, dt = 0, stageHeight = STAGE_HEIGHT) {
       note.active = false;
 
       if (note.isCollectible) {
+        updateCombo(state);
         applyCollectedNoteEffect(state, note);
         state.caughtNotes += 1;
         state.correctCatches += 1;
         state.laneProgress += 1;
+        checkAchievements(state);
 
         if (state.laneProgress >= state.requiredNotes) {
           roundJustCompleted = true;
           break;
         }
-      } else if (!tryConsumeShield(state, 'Red Note')) {
-        state.incorrectCatches += 1;
-        state.score = Math.max(0, state.score - 5);
-
-        if (state.incorrectCatches >= state.maxMistakes) {
-          failLevel2(state, 'Too many incorrect notes caught!');
+      } else {
+        const mistakeRes = registerMistake(state, {
+          kind: 'red-hazard',
+          reason: 'Too many incorrect notes caught!',
+          eventId: note.id ? `l2-catch-${note.id}` : null,
+          scorePenalty: 5,
+        });
+        if (!mistakeRes.protectedByShield && !mistakeRes.ignoredDuplicate) {
+          state.incorrectCatches += 1;
+        }
+        if (mistakeRes.gameOver || checkGameOver(state)) {
+          failLevel2(state, state.failReason || 'Too many incorrect notes caught!');
           return state;
         }
       }
@@ -446,7 +468,16 @@ export function updateLevel2(state, dt = 0, stageHeight = STAGE_HEIGHT) {
 
     if (note.y >= stageHeight) {
       if (note.isCollectible) {
-        state.missedNotes += 1;
+        const missRes = registerMistake(state, {
+          kind: 'missed-note',
+          reason: 'Missed too many lane notes!',
+          eventId: note.id ? `l2-miss-${note.id}` : null,
+          scorePenalty: 0,
+        });
+        if (missRes.gameOver) {
+          failLevel2(state, state.failReason || 'Missed too many lane notes!');
+          return state;
+        }
       }
       continue;
     }
@@ -454,7 +485,8 @@ export function updateLevel2(state, dt = 0, stageHeight = STAGE_HEIGHT) {
     remainingNotes.push(note);
   }
 
-  state.accuracy = calculateAccuracy(
+  syncAccuracyState(
+    state,
     state.correctCatches,
     state.incorrectCatches,
     state.missedNotes
@@ -462,9 +494,11 @@ export function updateLevel2(state, dt = 0, stageHeight = STAGE_HEIGHT) {
 
   if (roundJustCompleted) {
     const roundConfig = getLevel2RoundConfig(state.currentRound);
-    state.score += roundConfig.completionBonus;
+    addScore(state, roundConfig.completionBonus, { applyCombo: false, isPureBonus: true });
 
     if (state.currentRound < state.totalRounds) {
+      restoreHealth(state, 1, `L2-R${state.currentRound}`);
+      state.currentRoundMistakes = 0;
       const nextRound = getLevel2RoundConfig(state.currentRound + 1);
       const nextDiff = applyDifficultyForLevel(state, 2, nextRound.round);
       state.currentRound = nextRound.round;
@@ -482,6 +516,7 @@ export function updateLevel2(state, dt = 0, stageHeight = STAGE_HEIGHT) {
       if (!state.levelsCompleted.includes(2)) {
         state.levelsCompleted.push(2);
       }
+      finalizeLevelCompletion(state);
       if (state.player) {
         state.player.direction = 'idle';
       }

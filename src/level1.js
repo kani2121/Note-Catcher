@@ -19,6 +19,23 @@ import {
   getScaledNoteSpeed,
   getScaledSequenceLength,
 } from './difficulty.js';
+import {
+  addScore,
+  finalizeLevelCompletion,
+  resetCombo,
+  resetLevelScoring,
+  subtractScore,
+  syncAccuracyState,
+  updateCombo,
+} from './scoring.js';
+import { checkAchievements } from './achievements.js';
+import {
+  checkGameOver,
+  registerMistake,
+  resetHealth,
+  restoreHealth,
+  triggerGameOver,
+} from './health.js';
 
 export const LEVEL1_TIME_LIMIT = 90;
 export const LEVEL1_MAX_MISTAKES = 5;
@@ -209,7 +226,8 @@ export function startLevel1(state, randomFn = Math.random) {
 
   state.currentLevel = 1;
   state.status = 'playing';
-  state.score = 0;
+  resetLevelScoring(state);
+  resetHealth(state, state.selectedDifficulty, 1);
   state.timer = 0;
   state.caughtNotes = 0;
   state.missedNotes = 0;
@@ -343,17 +361,13 @@ export function spawnLevel1Note(state, options = {}) {
  * @param {string} reason
  */
 function failLevel1(state, reason) {
-  state.status = 'level-failed';
-  state.failReason = reason;
-  state.activeNotes = [];
-  state.accuracy = calculateAccuracy(
+  triggerGameOver(state, reason);
+  syncAccuracyState(
+    state,
     state.correctCatches,
     state.incorrectCatches,
     state.missedNotes
   );
-  if (state.player) {
-    state.player.direction = 'idle';
-  }
 }
 
 /**
@@ -405,7 +419,9 @@ export function updateLevel1(
       if (SPECIAL_NOTE_TYPES.includes(note.type)) {
         state.caughtNotes += 1;
         state.correctCatches += 1;
+        updateCombo(state);
         applyCollectedNoteEffect(state, note, randomFn);
+        checkAchievements(state);
         continue;
       }
 
@@ -417,27 +433,33 @@ export function updateLevel1(
       );
 
       if (validation.isValid) {
-        state.score += note.points;
+        updateCombo(state);
+        addScore(state, note.points, {
+          applyCombo: true,
+          isPureBonus: note.type === 'golden',
+        });
         state.caughtNotes += 1;
         state.correctCatches += 1;
         state.sequenceProgress = validation.nextProgress;
+        checkAchievements(state);
 
         if (validation.roundCompleted) {
           roundJustCompleted = true;
           break;
         }
-      } else if (!tryConsumeShield(state, 'Wrong Note')) {
-        state.incorrectCatches += 1;
-        state.sequenceProgress = 0;
-        state.score = Math.max(0, state.score - 5);
-
-        if (state.incorrectCatches >= state.maxMistakes) {
-          state.accuracy = calculateAccuracy(
-            state.correctCatches,
-            state.incorrectCatches,
-            state.missedNotes
-          );
-          failLevel1(state, 'Too many incorrect notes caught!');
+      } else {
+        const mistakeRes = registerMistake(state, {
+          kind: note.type === 'red' ? 'red-hazard' : 'incorrect-sequence',
+          reason: 'Too many incorrect notes caught!',
+          eventId: note.id ? `l1-catch-${note.id}` : null,
+          scorePenalty: 5,
+        });
+        if (!mistakeRes.protectedByShield && !mistakeRes.ignoredDuplicate) {
+          state.incorrectCatches += 1;
+          state.sequenceProgress = 0;
+        }
+        if (mistakeRes.gameOver || checkGameOver(state)) {
+          failLevel1(state, state.failReason || 'Too many incorrect notes caught!');
           return state;
         }
       }
@@ -447,7 +469,16 @@ export function updateLevel1(
     if (note.y >= stageHeight) {
       // Only count a missed note if it was the currently required target pitch
       if (note.type !== 'red' && note.pitch === expectedPitchNow) {
-        state.missedNotes += 1;
+        const missRes = registerMistake(state, {
+          kind: 'missed-note',
+          reason: 'Missed too many sequence notes!',
+          eventId: note.id ? `l1-miss-${note.id}` : null,
+          scorePenalty: 0,
+        });
+        if (missRes.gameOver) {
+          failLevel1(state, state.failReason || 'Missed too many sequence notes!');
+          return state;
+        }
       }
       continue;
     }
@@ -455,7 +486,8 @@ export function updateLevel1(
     remainingNotes.push(note);
   }
 
-  state.accuracy = calculateAccuracy(
+  syncAccuracyState(
+    state,
     state.correctCatches,
     state.incorrectCatches,
     state.missedNotes
@@ -463,9 +495,11 @@ export function updateLevel1(
 
   if (roundJustCompleted) {
     const roundConfig = getRoundConfig(state.currentRound);
-    state.score += roundConfig.completionBonus;
+    addScore(state, roundConfig.completionBonus, { applyCombo: false, isPureBonus: true });
 
     if (state.currentRound < state.totalRounds) {
+      restoreHealth(state, 1, `L1-R${state.currentRound}`);
+      state.currentRoundMistakes = 0;
       setupRound(state, state.currentRound + 1, randomFn);
     } else if (state.score >= state.requiredScore) {
       state.status = 'level-complete';
@@ -474,6 +508,7 @@ export function updateLevel1(
       if (!state.levelsCompleted.includes(1)) {
         state.levelsCompleted.push(1);
       }
+      finalizeLevelCompletion(state);
       if (state.player) {
         state.player.direction = 'idle';
       }

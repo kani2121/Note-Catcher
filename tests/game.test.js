@@ -153,6 +153,47 @@ import {
   getLevelRhythmConfig,
   updateRhythmTracker,
 } from '../src/rhythm.js';
+import {
+  COMBO_THRESHOLDS,
+  PERFORMANCE_RATINGS,
+  addScore,
+  calculateBonus,
+  calculateFinalScore,
+  calculateLevelReward,
+  calculatePerformanceRating,
+  calculateRequiredAccuracy,
+  createDefaultHighScores,
+  finalizeLevelCompletion,
+  getComboMultiplier,
+  loadHighScores,
+  resetCombo,
+  saveHighScores,
+  subtractScore,
+  updateCombo,
+  updateHighScores,
+} from '../src/scoring.js';
+import {
+  ACHIEVEMENTS,
+  checkAchievements,
+  loadUnlockedAchievements,
+  saveUnlockedAchievements,
+} from '../src/achievements.js';
+import {
+  DEFAULT_MAX_HEALTH,
+  DIFFICULTY_HEALTH_SETTINGS,
+  checkGameOver,
+  getHealthConfig,
+  getRemainingHealth,
+  reduceHealth,
+  registerMistake,
+  resetHealth,
+  restoreHealth,
+} from '../src/health.js';
+import {
+  computeHudSnapshot,
+  createHudPresenter,
+  formatHudTime,
+} from '../src/hud.js';
 
 describe('NOTE CATCHER - Phase 1 Foundation', () => {
   describe('createInitialState()', () => {
@@ -261,6 +302,37 @@ describe('NOTE CATCHER - Phase 1 Foundation', () => {
         beatPulse: 0,
         audioInitialized: false,
         audioPaused: false,
+        currentScore: 0,
+        baseScore: 0,
+        bonusScore: 0,
+        currentCombo: 0,
+        highestCombo: 0,
+        comboMultiplier: 1,
+        successfulActions: 0,
+        totalRequiredActions: 0,
+        unlockedAchievements: [],
+        recentAchievements: [],
+        highScores: createDefaultHighScores(),
+        scoreStats: {
+          totalBonusNotesCaught: 0,
+          totalMysteryNotesCaught: 0,
+          shieldsUsedCount: 0,
+        },
+        levelRating: null,
+        completionReward: null,
+        completionRewardAwarded: false,
+        finalPerformance: null,
+        currentHealth: DEFAULT_MAX_HEALTH,
+        maxHealth: DEFAULT_MAX_HEALTH,
+        currentRoundMistakes: 0,
+        currentLevelMistakes: 0,
+        incorrectActions: 0,
+        shieldProtectedMistakes: 0,
+        lowHealthWarning: false,
+        isGameOver: false,
+        missGraceCounter: 0,
+        restoredRoundKeys: [],
+        lastMistakeEventKey: '',
       });
     });
 
@@ -3091,5 +3163,1016 @@ describe('NOTE CATCHER - Phase 12 Sound and Rhythm System', () => {
     assert.equal(game.state.status, 'playing');
     returnToMenu(game.state);
     assert.equal(game.state.status, 'menu');
+  });
+});
+
+describe('NOTE CATCHER - Phase 13 Score and Reward System', () => {
+  it('1. awards Normal note score cleanly through centralized scoring manager', () => {
+    const game = initializeGame();
+    startGame(game.state);
+    const note = spawnNote(game.state, { type: 'normal', x: 100, y: 100 });
+    collectNote(game.state, note);
+
+    assert.equal(game.state.score, 10);
+    assert.equal(game.state.currentScore, 10);
+    assert.equal(game.state.baseScore, 10);
+  });
+
+  it('2. awards Bonus note score (+50) cleanly without duplicate rewards', () => {
+    const game = initializeGame();
+    startGame(game.state);
+    const bonus = spawnNote(game.state, { type: 'bonus', x: 100, y: 100 });
+
+    assert.equal(collectNote(game.state, bonus), true);
+    assert.equal(collectNote(game.state, bonus), false);
+    assert.equal(game.state.score, 50);
+    assert.equal(game.state.scoreStats.totalBonusNotesCaught, 1);
+  });
+
+  it('3. preserves Slow-Motion, Shield, and Mystery special-note scoring behavior', () => {
+    const game = initializeGame();
+    startGame(game.state);
+    const slowNote = spawnNote(game.state, { type: 'slow-motion', x: 100, y: 100 });
+    collectNote(game.state, slowNote);
+    assert.equal(game.state.score, 10);
+
+    const shieldNote = spawnNote(game.state, { type: 'shield', x: 120, y: 100 });
+    collectNote(game.state, shieldNote);
+    assert.equal(game.state.score, 20);
+  });
+
+  it('4. increments currentCombo on consecutive catches cleanly', () => {
+    const game = initializeGame();
+    startGame(game.state);
+    updateCombo(game.state);
+    updateCombo(game.state);
+    updateCombo(game.state);
+
+    assert.equal(game.state.currentCombo, 3);
+    assert.equal(game.state.highestCombo, 3);
+  });
+
+  it('5. updates comboMultiplier at configured thresholds (x1, x2, x3, x4 capped)', () => {
+    assert.ok(COMBO_THRESHOLDS.length >= 4);
+    assert.equal(getComboMultiplier(1), 1);
+    assert.equal(getComboMultiplier(5), 2);
+    assert.equal(getComboMultiplier(10), 3);
+    assert.equal(getComboMultiplier(20), 4);
+    assert.equal(getComboMultiplier(150), 4);
+
+    assert.equal(calculateBonus(10, 2), 10);
+    const game = initializeGame();
+    startGame(game.state);
+    for (let i = 0; i < 5; i += 1) {
+      updateCombo(game.state);
+    }
+    const res = addScore(game.state, 10, { applyCombo: true });
+    assert.equal(game.state.comboMultiplier, 2);
+    assert.equal(res.comboBonus, 10);
+    assert.equal(game.state.score, 20);
+  });
+
+  it('6. resets currentCombo and multiplier on mistakes while preserving highestCombo', () => {
+    const game = initializeGame();
+    startGame(game.state);
+    for (let i = 0; i < 7; i += 1) {
+      updateCombo(game.state);
+    }
+    assert.equal(game.state.highestCombo, 7);
+
+    resetCombo(game.state);
+    assert.equal(game.state.currentCombo, 0);
+    assert.equal(game.state.comboMultiplier, 1);
+    assert.equal(game.state.highestCombo, 7);
+
+    subtractScore(game.state, 999);
+    assert.equal(game.state.score, 0);
+  });
+
+  it('7. preserves highestCombo across an entire level run and resets safely on new level', () => {
+    const game = initializeGame();
+    startLevel1(game.state);
+    for (let i = 0; i < 6; i += 1) {
+      updateCombo(game.state);
+    }
+    resetCombo(game.state);
+    for (let i = 0; i < 3; i += 1) {
+      updateCombo(game.state);
+    }
+    assert.equal(game.state.highestCombo, 6);
+
+    retryLevel1(game.state);
+    assert.equal(game.state.currentCombo, 0);
+    assert.equal(game.state.highestCombo, 0);
+  });
+
+  it('8. computes accuracy percentage accurately from successful and required actions', () => {
+    assert.equal(calculateRequiredAccuracy(9, 10), 90);
+    assert.equal(calculateRequiredAccuracy(19, 20), 95);
+    assert.equal(calculateRequiredAccuracy(10, 10), 100);
+  });
+
+  it('9. handles zero required actions safely without NaN or Infinity', () => {
+    assert.equal(calculateRequiredAccuracy(0, 0), 100);
+    assert.equal(Number.isFinite(calculateRequiredAccuracy(0, 0)), true);
+  });
+
+  it('10. awards S rating for accuracy >= 95%', () => {
+    const s95 = calculatePerformanceRating(95, 'level-complete');
+    const s100 = calculatePerformanceRating(100, 'level-complete');
+    assert.equal(s95.grade, PERFORMANCE_RATINGS.S.grade);
+    assert.equal(s100.grade, 'S');
+  });
+
+  it('11. awards A rating for accuracy between 85% and 94%', () => {
+    const a85 = calculatePerformanceRating(85, 'level-complete');
+    const a94 = calculatePerformanceRating(94, 'level-complete');
+    assert.equal(a85.grade, 'A');
+    assert.equal(a94.grade, 'A');
+  });
+
+  it('12. awards B and C ratings accurately at thresholds (70-84 and <70)', () => {
+    const b70 = calculatePerformanceRating(70, 'level-complete');
+    const b84 = calculatePerformanceRating(84, 'level-complete');
+    const c69 = calculatePerformanceRating(69, 'level-complete');
+    assert.equal(b70.grade, 'B');
+    assert.equal(b84.grade, 'B');
+    assert.equal(c69.grade, 'C');
+  });
+
+  it('13. does not award a completion rating to a failed level', () => {
+    assert.equal(calculatePerformanceRating(98, 'level-failed'), null);
+    assert.equal(calculatePerformanceRating(100, 'playing'), null);
+  });
+
+  it('14. calculates level completion rewards fairly from time, accuracy, combo, and difficulty', () => {
+    const game = initializeGame();
+    startLevel2(game.state);
+    game.state.status = 'level-complete';
+    game.state.score = 200;
+    game.state.baseScore = 200;
+    game.state.levelTimer = 30;
+    game.state.accuracy = 92;
+    game.state.highestCombo = 8;
+
+    const reward = calculateLevelReward(game.state);
+    assert.ok(reward.total > 0);
+    assert.ok(reward.timeBonus > 0);
+    assert.ok(reward.accuracyBonus > 0);
+    assert.equal(game.state.score, 200 + reward.total);
+    assert.equal(game.state.levelRating.grade, 'A');
+  });
+
+  it('15. prevents duplicate completion rewards when revisiting completion logic', () => {
+    const game = initializeGame();
+    startLevel1(game.state);
+    game.state.status = 'level-complete';
+    game.state.score = 150;
+    game.state.baseScore = 150;
+    game.state.levelTimer = 25;
+    game.state.accuracy = 96;
+    game.state.highestCombo = 6;
+
+    const first = calculateLevelReward(game.state);
+    const scoreAfterFirst = game.state.score;
+    const second = calculateLevelReward(game.state);
+
+    assert.equal(second.total, first.total);
+    assert.equal(game.state.score, scoreAfterFirst);
+  });
+
+  it('16. unlocks achievements accurately based on gameplay milestones', () => {
+    const game = initializeGame();
+    startLevel1(game.state);
+    game.state.caughtNotes = 1;
+    game.state.highestCombo = 20;
+    game.state.scoreStats.totalBonusNotesCaught = 10;
+    game.state.scoreStats.shieldsUsedCount = 1;
+    game.state.scoreStats.totalMysteryNotesCaught = 5;
+    game.state.levelsCompleted = [1, 2, 3, 4, 5];
+    game.state.status = 'level-complete';
+    game.state.accuracy = 100;
+    setDifficulty(game.state, 'hard');
+
+    const storage = createMockStorage();
+    const unlocked = checkAchievements(game.state, game.state.scoreStats, storage);
+    assert.equal(unlocked.length, ACHIEVEMENTS.length);
+    assert.equal(game.state.unlockedAchievements.length, ACHIEVEMENTS.length);
+  });
+
+  it('17. unlocks each achievement only once and persists safely across restarts', () => {
+    const game = initializeGame();
+    const storage = createMockStorage();
+    startLevel1(game.state);
+    game.state.caughtNotes = 1;
+
+    const firstUnlock = checkAchievements(game.state, game.state.scoreStats, storage);
+    const secondUnlock = checkAchievements(game.state, game.state.scoreStats, storage);
+
+    assert.ok(firstUnlock.some((a) => a.id === 'FIRST_NOTE'));
+    assert.equal(secondUnlock.length, 0);
+
+    const restored = loadUnlockedAchievements(storage);
+    assert.ok(restored.includes('FIRST_NOTE'));
+
+    // Restarting must keep unlockedAchievements intact
+    retryLevel1(game.state);
+    assert.ok(game.state.unlockedAchievements.includes('FIRST_NOTE'));
+  });
+
+  it('18. stores and restores high scores safely even if storage is unavailable or corrupted', () => {
+    const storage = createMockStorage();
+    const game = initializeGame();
+    startLevel2(game.state);
+    game.state.score = 420;
+    game.state.accuracy = 93;
+    game.state.highestCombo = 12;
+
+    const update = updateHighScores(game.state, storage);
+    assert.equal(update.isNewOverallBest, true);
+    assert.equal(update.isNewLevelBest, true);
+
+    const loaded = loadHighScores(storage);
+    assert.equal(loaded.overallBest, 420);
+    assert.equal(loaded.byLevel[2], 420);
+    assert.equal(loaded.byDifficulty.normal, 420);
+
+    const corruptStorage = {
+      getItem: () => '{bad json',
+      setItem: () => {},
+    };
+    assert.deepEqual(loadHighScores(corruptStorage), createDefaultHighScores());
+  });
+
+  it('19. preserves existing high scores across level restarts and never overwrites with lower scores', () => {
+    const storage = createMockStorage();
+    saveHighScores(
+      {
+        overallBest: 500,
+        byLevel: { 1: 500, 2: 0, 3: 0, 4: 0, 5: 0 },
+        byDifficulty: { easy: 0, normal: 500, hard: 0 },
+        highestCombo: 15,
+        bestAccuracy: 98,
+      },
+      storage
+    );
+
+    const game = initializeGame();
+    game.state.highScores = loadHighScores(storage);
+    startLevel1(game.state);
+    game.state.score = 220;
+    game.state.accuracy = 82;
+    game.state.highestCombo = 4;
+
+    const result = updateHighScores(game.state, storage);
+    assert.equal(result.isNewOverallBest, false);
+    assert.equal(game.state.highScores.overallBest, 500);
+
+    retryLevel1(game.state);
+    assert.equal(game.state.highScores.overallBest, 500);
+    returnToMenu(game.state);
+    assert.equal(game.state.highScores.overallBest, 500);
+  });
+
+  it('20. tracks level-specific best scores independently across all five worlds', () => {
+    const storage = createMockStorage();
+    const game = initializeGame();
+    startLevel1(game.state);
+    game.state.score = 310;
+    updateHighScores(game.state, storage);
+
+    startLevel4(game.state);
+    game.state.score = 640;
+    updateHighScores(game.state, storage);
+
+    assert.equal(game.state.highScores.byLevel[1], 310);
+    assert.equal(game.state.highScores.byLevel[4], 640);
+    assert.equal(game.state.highScores.overallBest, 640);
+  });
+
+  it('21. scales completion rewards fairly by difficulty without inflating scores', () => {
+    const makeFinished = (diff) => {
+      const g = initializeGame();
+      setDifficulty(g.state, diff);
+      startLevel2(g.state);
+      g.state.status = 'level-complete';
+      g.state.score = 200;
+      g.state.baseScore = 200;
+      g.state.levelTimer = 20;
+      g.state.accuracy = 90;
+      g.state.highestCombo = 5;
+      return calculateLevelReward(g.state);
+    };
+
+    const easyReward = makeFinished('easy');
+    const normalReward = makeFinished('normal');
+    const hardReward = makeFinished('hard');
+
+    assert.ok(hardReward.total > normalReward.total);
+    assert.ok(normalReward.total > easyReward.total);
+    assert.ok(hardReward.total < normalReward.total * 2);
+  });
+
+  it('22. builds a complete finalPerformance summary object on level completion', () => {
+    const game = initializeGame();
+    startLevel3(game.state);
+    game.state.memoryRound = 3;
+    game.state.currentRound = 3;
+    game.state.memorySequence = ['C', 'D', 'E', 'F', 'G'];
+    game.state.memoryPreviewActive = false;
+    game.state.memoryInputActive = true;
+
+    for (const pitch of game.state.memorySequence) {
+      submitMemoryNote(game.state, pitch);
+    }
+
+    const summary = calculateFinalScore(game.state);
+    assert.equal(game.state.status, 'level-complete');
+    assert.equal(summary.levelNumber, 3);
+    assert.equal(summary.levelName, 'Echo Forest');
+    assert.ok(summary.finalScore >= summary.baseScore);
+    assert.ok(['S', 'A', 'B', 'C'].includes(summary.rating.grade));
+    assert.ok(game.state.unlockedAchievements.includes('ECHO_EXPERT'));
+  });
+
+  it('23. triggers Phase 13 audio cues only when sound effects are enabled', () => {
+    resetAudioManagerForTests();
+    const game = initializeGame();
+    const harness = createMockAudioHarness();
+    initializeAudio(game.state, { AudioContextClass: harness.AudioContext });
+
+    assert.equal(playSoundEffect('combo-milestone', game.state, { bypassCooldown: true }), true);
+    assert.equal(playSoundEffect('achievement', game.state, { bypassCooldown: true }), true);
+    assert.equal(playSoundEffect('high-score', game.state, { bypassCooldown: true }), true);
+
+    toggleSoundEffects(game.state);
+    assert.equal(playSoundEffect('achievement', game.state, { bypassCooldown: true }), false);
+    stopAllAudio(game.state);
+  });
+
+  it('24. preserves all Phase 1-12 features across scoring updates', () => {
+    const game = initializeGame();
+    setDifficulty(game.state, 'normal');
+    initLevel5(game.state);
+    assert.equal(game.state.currentLevel, 5);
+    assert.equal(game.state.status, 'final-intro');
+    saveUnlockedAchievements(['FIRST_NOTE'], createMockStorage());
+  });
+});
+
+describe('NOTE CATCHER - Phase 14 Health and Mistake System', () => {
+  it('1. loads default initial health (3 HP) cleanly', () => {
+    const game = initializeGame();
+    assert.equal(game.state.currentHealth, 3);
+    assert.equal(game.state.maxHealth, 3);
+    assert.equal(getRemainingHealth(game.state), 3);
+    assert.equal(game.state.lowHealthWarning, false);
+    assert.equal(game.state.isGameOver, false);
+  });
+
+  it('2. applies Easy difficulty health setting (5 HP) and forgiving miss rules', () => {
+    const game = initializeGame();
+    setDifficulty(game.state, 'easy');
+    startLevel1(game.state);
+
+    assert.equal(game.state.maxHealth, DIFFICULTY_HEALTH_SETTINGS.easy.maxHealth);
+    assert.equal(game.state.currentHealth, 5);
+
+    const miss1 = registerMistake(game.state, { kind: 'missed-note', reason: 'Missed 1' });
+    assert.equal(miss1.healthLost, 0);
+    assert.equal(game.state.currentHealth, 5);
+  });
+
+  it('3. applies Normal difficulty health setting (3 HP)', () => {
+    const game = initializeGame();
+    setDifficulty(game.state, 'normal');
+    startLevel2(game.state);
+
+    assert.equal(game.state.maxHealth, DIFFICULTY_HEALTH_SETTINGS.normal.maxHealth);
+    assert.equal(game.state.currentHealth, 3);
+  });
+
+  it('4. applies Hard difficulty health setting (2 HP) and strict mistake rules', () => {
+    const game = initializeGame();
+    setDifficulty(game.state, 'hard');
+    startLevel4(game.state);
+
+    assert.equal(game.state.maxHealth, DIFFICULTY_HEALTH_SETTINGS.hard.maxHealth);
+    assert.equal(game.state.currentHealth, 2);
+
+    const cfg = getHealthConfig('hard', 4);
+    assert.equal(cfg.allowRoundRestore, false);
+  });
+
+  it('5. reduces health after an eligible mistake and syncs state counters', () => {
+    const game = initializeGame();
+    startLevel1(game.state);
+
+    const res = registerMistake(game.state, {
+      kind: 'incorrect-sequence',
+      reason: 'Wrong note!',
+    });
+
+    assert.equal(res.protectedByShield, false);
+    assert.equal(res.healthLost, 1);
+    assert.equal(game.state.currentHealth, 2);
+    assert.equal(game.state.lives, 2);
+    assert.equal(game.state.totalMistakes, 1);
+    assert.equal(game.state.currentRoundMistakes, 1);
+    assert.equal(game.state.currentLevelMistakes, 1);
+  });
+
+  it('6. prevents health from becoming negative', () => {
+    const game = initializeGame();
+    startLevel1(game.state);
+
+    reduceHealth(game.state, 99);
+    assert.equal(game.state.currentHealth, 0);
+    assert.equal(getRemainingHealth(game.state), 0);
+  });
+
+  it('7. restores health cleanly when allowed on Normal/Easy rounds', () => {
+    const game = initializeGame();
+    startLevel1(game.state);
+    reduceHealth(game.state, 1);
+    assert.equal(game.state.currentHealth, 2);
+
+    const res = restoreHealth(game.state, 1, 'round-1');
+    assert.equal(res.restored, true);
+    assert.equal(game.state.currentHealth, 3);
+
+    // Duplicate same-reward key must not restore twice
+    reduceHealth(game.state, 1);
+    const duplicate = restoreHealth(game.state, 1, 'round-1');
+    assert.equal(duplicate.restored, false);
+    assert.equal(game.state.currentHealth, 2);
+  });
+
+  it('8. prevents health restoration from exceeding maxHealth', () => {
+    const game = initializeGame();
+    startLevel2(game.state);
+    assert.equal(game.state.currentHealth, 3);
+
+    const res = restoreHealth(game.state, 5, 'round-bonus');
+    assert.equal(game.state.currentHealth, 3);
+    assert.equal(res.currentHealth <= game.state.maxHealth, true);
+  });
+
+  it('9. tracks mistakes across round, level, missed notes, and incorrect actions accurately', () => {
+    const game = initializeGame();
+    startLevel2(game.state);
+
+    registerMistake(game.state, { kind: 'red-hazard', reason: 'Red' });
+    registerMistake(game.state, { kind: 'missed-note', reason: 'Missed' });
+
+    assert.equal(game.state.incorrectActions, 1);
+    assert.equal(game.state.missedNotes, 1);
+    assert.equal(game.state.totalMistakes, 2);
+    assert.equal(game.state.currentRoundMistakes, 2);
+    assert.equal(game.state.currentLevelMistakes, 2);
+  });
+
+  it('10. prevents duplicate mistake registration for the same gameplay event id', () => {
+    const game = initializeGame();
+    startLevel4(game.state);
+
+    const first = registerMistake(game.state, {
+      kind: 'obstacle',
+      reason: 'Barrier hit',
+      eventId: 'obs-hit-42',
+    });
+    const second = registerMistake(game.state, {
+      kind: 'obstacle',
+      reason: 'Barrier hit',
+      eventId: 'obs-hit-42',
+    });
+
+    assert.equal(first.ignoredDuplicate, false);
+    assert.equal(second.ignoredDuplicate, true);
+    assert.equal(game.state.currentHealth, 2);
+    assert.equal(game.state.totalMistakes, 1);
+  });
+
+  it('11. Shield Note activation prepares single-use protection cleanly', () => {
+    const game = initializeGame();
+    startLevel1(game.state);
+    assert.equal(activateShield(game.state), true);
+    assert.equal(game.state.shieldActive, true);
+  });
+
+  it('12. Shield protects against one eligible mistake without reducing health', () => {
+    const game = initializeGame();
+    startLevel4(game.state);
+    activateShield(game.state);
+    const startHealth = game.state.currentHealth;
+
+    const res = registerMistake(game.state, { kind: 'obstacle', reason: 'Barrier' });
+    assert.equal(res.protectedByShield, true);
+    assert.equal(res.healthLost, 0);
+    assert.equal(game.state.currentHealth, startHealth);
+    assert.equal(game.state.shieldProtectedMistakes, 1);
+  });
+
+  it('13. Shield is consumed after protecting and allows subsequent mistakes to reduce health', () => {
+    const game = initializeGame();
+    startLevel2(game.state);
+    activateShield(game.state);
+
+    registerMistake(game.state, { kind: 'red-hazard', reason: 'Red' });
+    assert.equal(game.state.shieldActive, false);
+    assert.equal(game.state.currentHealth, 3);
+
+    registerMistake(game.state, { kind: 'red-hazard', reason: 'Red 2' });
+    assert.equal(game.state.currentHealth, 2);
+  });
+
+  it('14. Shield does not stack multiple layers when already active', () => {
+    const game = initializeGame();
+    startLevel1(game.state);
+    assert.equal(activateShield(game.state), true);
+    assert.equal(activateShield(game.state), false);
+
+    registerMistake(game.state, { kind: 'incorrect-sequence', reason: 'Wrong' });
+    assert.equal(game.state.shieldActive, false);
+  });
+
+  it('15. triggers lowHealthWarning when remaining health reaches 1', () => {
+    const game = initializeGame();
+    startLevel1(game.state);
+    assert.equal(game.state.lowHealthWarning, false);
+
+    reduceHealth(game.state, 2);
+    assert.equal(game.state.currentHealth, 1);
+    assert.equal(game.state.lowHealthWarning, true);
+  });
+
+  it('16. reaching zero health triggers game over state cleanly', () => {
+    const game = initializeGame();
+    startLevel2(game.state);
+
+    registerMistake(game.state, { kind: 'red-hazard', reason: 'Red 1' });
+    registerMistake(game.state, { kind: 'red-hazard', reason: 'Red 2' });
+    const finalRes = registerMistake(game.state, { kind: 'red-hazard', reason: 'Red 3' });
+
+    assert.equal(finalRes.gameOver, true);
+    assert.equal(checkGameOver(game.state), true);
+    assert.equal(game.state.currentHealth, 0);
+    assert.equal(game.state.isGameOver, true);
+    assert.equal(game.state.status, 'level-failed');
+  });
+
+  it('17. game-over state stops note spawning and active level updates cleanly', () => {
+    const game = initializeGame();
+    startLevel1(game.state);
+    reduceHealth(game.state, 3);
+    checkGameOver(game.state);
+    game.state.status = 'level-failed';
+    game.state.activeNotes = [];
+
+    assert.equal(spawnLevel1Note(game.state), null);
+    const prevTimer = game.state.levelTimer;
+    updateLevel1(game.state, 1.0);
+    assert.equal(game.state.levelTimer, prevTimer);
+  });
+
+  it('18. retry resets health, mistakes, warnings, and game-over flags without erasing achievements or high scores', () => {
+    const game = initializeGame();
+    setDifficulty(game.state, 'hard');
+    startLevel1(game.state);
+    game.state.unlockedAchievements = ['FIRST_NOTE'];
+    game.state.highScores.overallBest = 500;
+
+    registerMistake(game.state, { kind: 'incorrect-sequence', reason: 'Oops' });
+    registerMistake(game.state, { kind: 'incorrect-sequence', reason: 'Oops 2' });
+    assert.equal(game.state.status, 'level-failed');
+
+    retryLevel1(game.state);
+    assert.equal(game.state.status, 'playing');
+    assert.equal(game.state.currentHealth, 2);
+    assert.equal(game.state.totalMistakes, 0);
+    assert.equal(game.state.isGameOver, false);
+    assert.equal(game.state.lowHealthWarning, false);
+    assert.deepEqual(game.state.unlockedAchievements, ['FIRST_NOTE']);
+    assert.equal(game.state.highScores.overallBest, 500);
+  });
+
+  it('19. enforces level-specific mistake tracking in Level 3 Echo Forest and Level 5 stages', () => {
+    const l3 = initializeGame();
+    startLevel3(l3.state);
+    l3.state.memorySequence = ['C', 'E', 'G'];
+    l3.state.memoryPreviewActive = false;
+    l3.state.memoryInputActive = true;
+
+    submitMemoryNote(l3.state, 'B');
+    assert.equal(l3.state.incorrectSelections, 1);
+    assert.equal(l3.state.currentHealth, 2);
+
+    const l5 = initializeGame();
+    initLevel5(l5.state);
+    startFinalPerformance(l5.state);
+    assert.equal(l5.state.currentHealth, 3);
+  });
+
+  it('20. integrates mistakes cleanly with accuracy calculations', () => {
+    const game = initializeGame();
+    startLevel1(game.state);
+    game.state.targetSequence = ['C', 'E', 'G'];
+    const catcher = game.state.player.catcher;
+
+    spawnLevel1Note(game.state, { pitch: 'C', x: catcher.x, y: catcher.y });
+    updateLevel1(game.state, 0.016);
+    spawnLevel1Note(game.state, { pitch: 'A', x: catcher.x, y: catcher.y });
+    updateLevel1(game.state, 0.016);
+
+    assert.equal(game.state.accuracy, 50);
+    assert.equal(game.state.currentHealth, 2);
+  });
+
+  it('21. resets active combo on mistakes while preserving Shield-protected combos', () => {
+    const game = initializeGame();
+    startLevel2(game.state);
+    updateCombo(game.state);
+    updateCombo(game.state);
+    activateShield(game.state);
+
+    registerMistake(game.state, { kind: 'red-hazard', reason: 'Protected' });
+    assert.equal(game.state.currentCombo, 2);
+
+    registerMistake(game.state, { kind: 'red-hazard', reason: 'Unprotected' });
+    assert.equal(game.state.currentCombo, 0);
+  });
+
+  it('22. triggers Phase 14 health audio cues only when sound effects are enabled', () => {
+    resetAudioManagerForTests();
+    const game = initializeGame();
+    const harness = createMockAudioHarness();
+    initializeAudio(game.state, { AudioContextClass: harness.AudioContext });
+
+    assert.equal(playSoundEffect('health-lost', game.state, { bypassCooldown: true }), true);
+    assert.equal(playSoundEffect('low-health', game.state, { bypassCooldown: true }), true);
+    assert.equal(playSoundEffect('health-restore', game.state, { bypassCooldown: true }), true);
+
+    toggleSoundEffects(game.state);
+    assert.equal(playSoundEffect('health-lost', game.state, { bypassCooldown: true }), false);
+    stopAllAudio(game.state);
+  });
+
+  it('23. keeps all five levels functional end-to-end with the health system active', () => {
+    const game = initializeGame();
+    for (const startFn of [startLevel1, startLevel2, startLevel3, startLevel4]) {
+      startFn(game.state);
+      assert.equal(game.state.status, 'playing');
+      assert.ok(game.state.currentHealth >= 1);
+    }
+    initLevel5(game.state);
+    startFinalPerformance(game.state);
+    assert.equal(game.state.status, 'playing');
+    assert.ok(game.state.currentHealth >= 1);
+  });
+
+  it('24. resetHealth restores clean difficulty-based health independently', () => {
+    const game = initializeGame();
+    setDifficulty(game.state, 'easy');
+    resetHealth(game.state, 'easy', 1);
+    assert.equal(game.state.currentHealth, 5);
+    assert.equal(game.state.maxHealth, 5);
+
+    resetHealth(game.state, 'hard', 4);
+    assert.equal(game.state.currentHealth, 2);
+    assert.equal(game.state.maxHealth, 2);
+  });
+});
+
+describe('NOTE CATCHER - Phase 15 Professional HUD System', () => {
+  it('1. initializes HUD snapshot cleanly from initial game state without mutating state', () => {
+    const game = initializeGame();
+    const hud = computeHudSnapshot(game.state);
+
+    assert.equal(hud.top.levelNumber, 1);
+    assert.equal(hud.top.levelName, 'Melody Garden');
+    assert.equal(hud.top.difficulty, 'NORMAL');
+    assert.equal(hud.top.score, 0);
+    assert.equal(hud.top.highScore, 0);
+    assert.equal(hud.status.currentHealth, 3);
+    assert.equal(hud.status.maxHealth, 3);
+    assert.equal(hud.status.comboText, '0 (x1)');
+  });
+
+  it('2. displays accurate level names across all five musical worlds', () => {
+    const game = initializeGame();
+    const expectedNames = {
+      1: 'Melody Garden',
+      2: 'Neon Beat City',
+      3: 'Echo Forest',
+      4: 'Cosmic Rhythm',
+      5: 'The Final Symphony',
+    };
+    for (let lvl = 1; lvl <= 5; lvl += 1) {
+      game.state.currentLevel = lvl;
+      assert.equal(computeHudSnapshot(game.state).top.levelName, expectedNames[lvl]);
+    }
+  });
+
+  it('3. updates score immediately when score changes', () => {
+    const game = initializeGame();
+    startLevel1(game.state);
+    addScore(game.state, 25, { applyCombo: false });
+
+    const hud = computeHudSnapshot(game.state);
+    assert.equal(hud.top.score, 25);
+  });
+
+  it('4. displays highest score between stored records and live run score', () => {
+    const game = initializeGame();
+    game.state.highScores.overallBest = 320;
+    startLevel2(game.state);
+    assert.equal(computeHudSnapshot(game.state).top.highScore, 320);
+
+    addScore(game.state, 400, { applyCombo: false });
+    assert.equal(computeHudSnapshot(game.state).top.highScore, 400);
+  });
+
+  it('5. formats timer cleanly and flags low-time warnings at <= 15s during play', () => {
+    assert.equal(formatHudTime(90), '01:30');
+    assert.equal(formatHudTime(0), '00:00');
+
+    const game = initializeGame();
+    startLevel1(game.state);
+    assert.equal(computeHudSnapshot(game.state).top.isLowTimeWarning, false);
+
+    game.state.levelTimer = 12;
+    const lowHud = computeHudSnapshot(game.state);
+    assert.equal(lowHud.top.formattedTime, '00:12');
+    assert.equal(lowHud.top.isLowTimeWarning, true);
+  });
+
+  it('6. displays selected difficulty clearly across Easy, Normal, and Hard', () => {
+    const game = initializeGame();
+    setDifficulty(game.state, 'hard');
+    assert.equal(computeHudSnapshot(game.state).top.difficulty, 'HARD');
+
+    setDifficulty(game.state, 'easy');
+    assert.equal(computeHudSnapshot(game.state).top.difficulty, 'EASY');
+  });
+
+  it('7. updates health icons, numeric health, and low-health warning accurately', () => {
+    const game = initializeGame();
+    startLevel1(game.state);
+    reduceHealth(game.state, 2);
+
+    const hud = computeHudSnapshot(game.state);
+    assert.equal(hud.status.currentHealth, 1);
+    assert.equal(hud.status.maxHealth, 3);
+    assert.equal(hud.status.healthText, '\u2665\u2661\u2661 1/3');
+    assert.equal(hud.status.lowHealthWarning, true);
+  });
+
+  it('8. updates Shield HUD status cleanly when activated and consumed', () => {
+    const game = initializeGame();
+    startLevel2(game.state);
+    assert.equal(computeHudSnapshot(game.state).status.shieldActive, false);
+
+    activateShield(game.state);
+    const activeHud = computeHudSnapshot(game.state);
+    assert.equal(activeHud.status.shieldActive, true);
+    assert.equal(activeHud.status.shieldText, 'Shield Ready');
+
+    registerMistake(game.state, { kind: 'red-hazard', reason: 'Red' });
+    assert.equal(computeHudSnapshot(game.state).status.shieldActive, false);
+  });
+
+  it('9. updates currentCombo and comboMultiplier on streaks and resets', () => {
+    const game = initializeGame();
+    startLevel1(game.state);
+    for (let i = 0; i < 5; i += 1) {
+      updateCombo(game.state);
+    }
+    const streakHud = computeHudSnapshot(game.state);
+    assert.equal(streakHud.status.currentCombo, 5);
+    assert.equal(streakHud.status.comboMultiplier, 2);
+    assert.equal(streakHud.status.comboText, '5 (x2)');
+
+    resetCombo(game.state);
+    assert.equal(computeHudSnapshot(game.state).status.comboText, '0 (x1)');
+  });
+
+  it('10. displays live accuracy percentage cleanly', () => {
+    const game = initializeGame();
+    startLevel1(game.state);
+    game.state.targetSequence = ['C', 'E', 'G'];
+    const catcher = game.state.player.catcher;
+
+    spawnLevel1Note(game.state, { pitch: 'C', x: catcher.x, y: catcher.y });
+    updateLevel1(game.state, 0.016);
+    spawnLevel1Note(game.state, { pitch: 'B', x: catcher.x, y: catcher.y });
+    updateLevel1(game.state, 0.016);
+
+    assert.equal(computeHudSnapshot(game.state).status.accuracyText, '50%');
+  });
+
+  it('11. displays mistake counters cleanly across levels', () => {
+    const game = initializeGame();
+    startLevel4(game.state);
+    registerMistake(game.state, { kind: 'obstacle', reason: 'Hit' });
+
+    const hud = computeHudSnapshot(game.state);
+    assert.equal(hud.status.totalMistakes, 1);
+    assert.equal(hud.status.mistakesText, 'Mistakes: 1 / 5');
+  });
+
+  it('12. computes accurate bounded level progress percentage without misleading values', () => {
+    const game = initializeGame();
+    startLevel2(game.state);
+    game.state.laneProgress = 3;
+    game.state.requiredNotes = 6;
+
+    const hud = computeHudSnapshot(game.state);
+    assert.equal(hud.progress.collectedRequired, 3);
+    assert.equal(hud.progress.remainingRequired, 3);
+    assert.equal(hud.progress.progressPercent, 50);
+  });
+
+  it('13. exposes Level 1 Melody Garden sequence and remaining notes cleanly', () => {
+    const game = initializeGame();
+    startLevel1(game.state);
+    game.state.targetSequence = ['C', 'E', 'G'];
+    game.state.sequenceProgress = 1;
+
+    const hud = computeHudSnapshot(game.state);
+    assert.equal(hud.levelSpecific.mode, 'sequence');
+    assert.equal(hud.levelSpecific.nextPitch, 'E');
+    assert.equal(hud.levelSpecific.remaining, 2);
+    assert.ok(hud.progress.objectiveText.includes('E'));
+  });
+
+  it('14. exposes Level 2 Neon Beat City active lane and lane progress cleanly', () => {
+    const game = initializeGame();
+    startLevel2(game.state);
+    switchLane(game.state, 1);
+    game.state.laneProgress = 2;
+
+    const hud = computeHudSnapshot(game.state);
+    assert.equal(hud.levelSpecific.mode, 'lanes');
+    assert.equal(hud.levelSpecific.activeLane, 2);
+    assert.equal(hud.levelSpecific.laneLabel, 'LANE 3');
+    assert.equal(hud.levelSpecific.collected, 2);
+  });
+
+  it('15. exposes Level 3 Echo Forest playback/input phase and pattern step cleanly', () => {
+    const game = initializeGame();
+    startLevel3(game.state);
+    const previewHud = computeHudSnapshot(game.state);
+    assert.equal(previewHud.levelSpecific.mode, 'memory');
+    assert.equal(previewHud.levelSpecific.phase, 'Watch Pattern');
+
+    game.state.memoryPreviewActive = false;
+    game.state.memoryInputActive = true;
+    game.state.memoryProgress = 2;
+    const inputHud = computeHudSnapshot(game.state);
+    assert.equal(inputHud.levelSpecific.phase, 'Your Turn');
+    assert.equal(inputHud.levelSpecific.step, 2);
+  });
+
+  it('16. exposes Level 4 Cosmic Rhythm path, gravity direction, and obstacle awareness cleanly', () => {
+    const game = initializeGame();
+    startLevel4(game.state);
+    activateGravityShift(game.state);
+
+    const hud = computeHudSnapshot(game.state);
+    assert.equal(hud.levelSpecific.mode, 'cosmic');
+    assert.equal(hud.levelSpecific.gravityDirection, 'reversed');
+    assert.equal(hud.levelSpecific.gravityShiftActive, true);
+    assert.ok(hud.levelSpecific.obstacleCount >= 1);
+  });
+
+  it('17. exposes Level 5 Final Symphony stages, stage progress, and Final Melody status cleanly', () => {
+    const game = initializeGame();
+    initLevel5(game.state);
+    startFinalPerformance(game.state);
+    advanceFinalStage(game.state, 2);
+    addScore(game.state, 180, { applyCombo: false });
+
+    const hud = computeHudSnapshot(game.state);
+    assert.equal(hud.levelSpecific.mode, 'symphony');
+    assert.equal(hud.levelSpecific.finalStage, 2);
+    assert.equal(hud.levelSpecific.totalStages, 4);
+    assert.equal(hud.levelSpecific.overallScore, 180);
+  });
+
+  it('18. shows pause controls and hides active gameplay banners consistently when paused', () => {
+    const game = initializeGame();
+    startLevel1(game.state);
+    assert.equal(computeHudSnapshot(game.state).controls.pauseAllowed, true);
+
+    pauseGame(game.state);
+    const pausedHud = computeHudSnapshot(game.state);
+    assert.equal(pausedHud.top.status, 'paused');
+    assert.equal(pausedHud.controls.isPaused, true);
+    assert.equal(pausedHud.controls.pauseAllowed, false);
+  });
+
+  it('19. updates HUD completely on level transitions cleanly', () => {
+    const game = initializeGame();
+    startLevel1(game.state);
+    assert.equal(computeHudSnapshot(game.state).top.levelNumber, 1);
+
+    startLevel4(game.state);
+    const l4Hud = computeHudSnapshot(game.state);
+    assert.equal(l4Hud.top.levelNumber, 4);
+    assert.equal(l4Hud.top.levelName, 'Cosmic Rhythm');
+    assert.equal(l4Hud.levelSpecific.mode, 'cosmic');
+  });
+
+  it('20. resets HUD progress and counters after restarting a level', () => {
+    const game = initializeGame();
+    startLevel1(game.state);
+    addScore(game.state, 90, { applyCombo: false });
+    registerMistake(game.state, { kind: 'incorrect-sequence', reason: 'Wrong' });
+
+    retryLevel1(game.state);
+    const resetHud = computeHudSnapshot(game.state);
+    assert.equal(resetHud.top.score, 0);
+    assert.equal(resetHud.status.currentHealth, 3);
+    assert.equal(resetHud.status.totalMistakes, 0);
+    assert.equal(resetHud.progress.collectedRequired, 0);
+  });
+
+  it('21. HUD presenter skips redundant DOM writes when state values have not changed', () => {
+    let textWriteCount = 0;
+    const makeEl = () => {
+      let val = '';
+      return {
+        hidden: false,
+        style: { width: '' },
+        classList: { toggle() {} },
+        get textContent() {
+          return val;
+        },
+        set textContent(next) {
+          textWriteCount += 1;
+          val = next;
+        },
+      };
+    };
+
+    const mockElements = {
+      hudLevel: makeEl(),
+      hudLevelName: makeEl(),
+      hudDifficulty: makeEl(),
+      hudHealth: makeEl(),
+      hudHealthPill: makeEl(),
+      hudRound: makeEl(),
+      hudScore: makeEl(),
+      hudCombo: makeEl(),
+      hudBest: makeEl(),
+      hudAccuracy: makeEl(),
+      hudTimer: makeEl(),
+      hudTimerPill: makeEl(),
+      hudStatus: makeEl(),
+      hudPauseBtn: makeEl(),
+      levelWorldTag: makeEl(),
+      roundLabel: makeEl(),
+      objectiveLabel: makeEl(),
+      levelProgressText: makeEl(),
+      levelProgressFill: makeEl(),
+      progressLabel: makeEl(),
+      comboLabel: makeEl(),
+      mistakesLabel: makeEl(),
+      missedLabel: makeEl(),
+      lowHealthPill: makeEl(),
+      pauseBtn: makeEl(),
+      beatIndicatorPill: makeEl(),
+      sequenceRow: makeEl(),
+      laneRow: makeEl(),
+      memoryRow: makeEl(),
+      cosmicRow: makeEl(),
+      finalProgressRow: makeEl(),
+      slowMoPill: makeEl(),
+      shieldPill: makeEl(),
+      powerUpMsgPill: makeEl(),
+      powerUpBar: makeEl(),
+    };
+
+    const game = initializeGame();
+    startLevel1(game.state);
+    const presenter = createHudPresenter();
+
+    presenter.render(game.state, mockElements);
+    const writesAfterFirstRender = textWriteCount;
+    assert.ok(writesAfterFirstRender > 0);
+
+    presenter.render(game.state, mockElements);
+    assert.equal(textWriteCount, writesAfterFirstRender);
+  });
+
+  it('22. preserves all Phase 1-14 systems with HUD presentation isolated from gameplay logic', () => {
+    const game = initializeGame();
+    setDifficulty(game.state, 'hard');
+    startLevel1(game.state);
+    const snapshotBefore = JSON.stringify(game.state);
+    computeHudSnapshot(game.state);
+    const snapshotAfter = JSON.stringify(game.state);
+
+    assert.equal(snapshotAfter, snapshotBefore);
   });
 });

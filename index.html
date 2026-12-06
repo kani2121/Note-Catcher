@@ -18,13 +18,17 @@
         </div>
 
         <div class="hud-bar" aria-label="Game status overview">
-          <div class="hud-pill">
-            <span class="hud-label">Level</span>
-            <span id="hud-level" class="hud-value">1</span>
+          <div class="hud-pill hud-pill-world">
+            <span class="hud-label">Level <span id="hud-level">1</span></span>
+            <span id="hud-level-name" class="hud-value hud-world-name">Melody Garden</span>
           </div>
           <div class="hud-pill">
             <span class="hud-label">Mode</span>
             <span id="hud-difficulty" class="hud-value hud-difficulty is-normal">NORMAL</span>
+          </div>
+          <div id="hud-health-pill" class="hud-pill">
+            <span class="hud-label">Health</span>
+            <span id="hud-health" class="hud-value hud-health" aria-live="polite">&#9829;&#9829;&#9829; 3/3</span>
           </div>
           <div class="hud-pill">
             <span class="hud-label">Round</span>
@@ -35,10 +39,18 @@
             <span id="hud-score" class="hud-value hud-score">0</span>
           </div>
           <div class="hud-pill">
+            <span class="hud-label">Combo</span>
+            <span id="hud-combo" class="hud-value hud-combo">0 (x1)</span>
+          </div>
+          <div class="hud-pill">
+            <span class="hud-label">Best</span>
+            <span id="hud-best" class="hud-value hud-best">0</span>
+          </div>
+          <div class="hud-pill">
             <span class="hud-label">Acc</span>
             <span id="hud-accuracy" class="hud-value hud-caught">100%</span>
           </div>
-          <div class="hud-pill">
+          <div id="hud-timer-pill" class="hud-pill">
             <span class="hud-label">Time</span>
             <span id="hud-timer" class="hud-value hud-timer">01:30</span>
           </div>
@@ -46,6 +58,15 @@
             <span class="hud-label">Status</span>
             <span id="hud-status" class="hud-value">menu</span>
           </div>
+          <button
+            id="hud-pause-btn"
+            type="button"
+            class="arcade-btn btn-secondary hud-pause-btn"
+            aria-label="Pause game"
+            hidden
+          >
+            &#10074;&#10074; PAUSE
+          </button>
         </div>
       </header>
 
@@ -59,6 +80,14 @@
           >
             Your browser does not support the HTML5 Canvas element.
           </canvas>
+
+          <div id="achievementToast" class="achievement-toast" role="status" aria-live="polite" hidden>
+            <span id="achievementToastIcon" class="achievement-icon" aria-hidden="true">&#9733;</span>
+            <div class="achievement-copy">
+              <span class="achievement-kicker">Achievement Unlocked!</span>
+              <span id="achievementToastTitle" class="achievement-title">First Note</span>
+            </div>
+          </div>
 
           <div id="stageOverlay" class="stage-overlay">
             <!-- Main Start Screen -->
@@ -310,6 +339,8 @@
                   <span id="progressLabel" class="meta-badge" hidden>Notes: 0 / 6</span>
                   <span id="comboLabel" class="meta-badge combo-badge" hidden>Combo: 0</span>
                   <span id="mistakesLabel" class="meta-badge mistakes-badge">Mistakes: 0 / 5</span>
+                  <span id="shieldHudPill" class="meta-badge shield-hud-badge" hidden>&#128737; Shield Ready</span>
+                  <span id="lowHealthPill" class="meta-badge low-health-badge" hidden>! LOW HEALTH !</span>
                   <span id="missedLabel" class="meta-badge">Missed: 0</span>
                 </div>
                 <div class="banner-controls">
@@ -328,6 +359,16 @@
                   >
                     &larr; MENU
                   </button>
+                </div>
+              </div>
+
+              <div id="objectiveRow" class="objective-row">
+                <div class="objective-header">
+                  <span id="objectiveLabel" class="objective-copy">Catch notes to the rhythm!</span>
+                  <span id="levelProgressText" class="meta-badge">0/3 (Left: 3)</span>
+                </div>
+                <div class="level-progress-track" aria-label="Level goal progress">
+                  <div id="levelProgressFill" class="level-progress-fill"></div>
                 </div>
               </div>
 
@@ -517,6 +558,13 @@
               <h2 id="completeHeading" class="panel-title level-title">
                 Melody Garden Cleared
               </h2>
+              <div class="rating-row">
+                <div id="completeRatingBadge" class="rating-badge is-grade-s" aria-label="Performance rating">
+                  <span class="rating-letter">S</span>
+                  <span class="rating-caption">Excellent!</span>
+                </div>
+                <span id="newHighScoreBadge" class="highscore-badge" hidden>NEW HIGH SCORE!</span>
+              </div>
               <div id="completeStars" class="stars-row" aria-label="Star rating"></div>
 
               <div class="result-stats">
@@ -525,13 +573,29 @@
                   <span id="completeScore" class="stat-value">0</span>
                 </div>
                 <div class="stat-box">
+                  <span class="stat-label">Base / Bonus</span>
+                  <span id="completeScoreBreakdown" class="stat-value">0 / 0</span>
+                </div>
+                <div class="stat-box">
+                  <span class="stat-label">Reward Bonus</span>
+                  <span id="completeReward" class="stat-value">+0</span>
+                </div>
+                <div class="stat-box">
+                  <span class="stat-label">Best Combo</span>
+                  <span id="completeBestCombo" class="stat-value">0</span>
+                </div>
+                <div class="stat-box">
                   <span class="stat-label">Accuracy</span>
                   <span id="completeAccuracy" class="stat-value">100%</span>
                 </div>
                 <div class="stat-box">
-                  <span class="stat-label">Caught / Missed</span>
-                  <span id="completeCounts" class="stat-value">0 / 0</span>
+                  <span class="stat-label">Time Left</span>
+                  <span id="completeTimeLeft" class="stat-value">0s</span>
                 </div>
+              </div>
+              <div id="completeAchievementsBox" class="summary-achievements" hidden>
+                <span class="stat-label">Achievements Unlocked</span>
+                <div id="completeAchievementsList" class="achievement-chips"></div>
               </div>
 
               <div class="result-actions">
@@ -573,7 +637,7 @@
                   <span class="stat-label">Stages Done</span>
                   <span id="failStages" class="stat-value">0 / 4</span>
                 </div>
-                <div id="failMistakesBox" class="stat-box" hidden>
+                <div id="failMistakesBox" class="stat-box">
                   <span class="stat-label">Mistakes</span>
                   <span id="failMistakes" class="stat-value">0</span>
                 </div>
@@ -582,6 +646,9 @@
               <div class="result-actions">
                 <button id="retryLevelBtn" type="button" class="arcade-btn btn-play">
                   RETRY
+                </button>
+                <button id="levelSelectFromFailBtn" type="button" class="arcade-btn btn-secondary">
+                  LEVEL SELECTION
                 </button>
                 <button id="menuFromFailBtn" type="button" class="arcade-btn btn-secondary">
                   MAIN MENU
@@ -600,12 +667,23 @@
               <h2 id="victoryTitle" class="panel-title level-title royal-title">
                 THE MUSIC WORLD IS RESTORED!
               </h2>
+              <div class="rating-row">
+                <div id="victoryRatingBadge" class="rating-badge is-grade-s" aria-label="Final performance rating">
+                  <span class="rating-letter">S</span>
+                  <span class="rating-caption">Grand Maestro!</span>
+                </div>
+                <span id="victoryNewHighScoreBadge" class="highscore-badge" hidden>NEW HIGH SCORE!</span>
+              </div>
               <div id="victoryStars" class="stars-row" aria-label="Final star rating"></div>
 
               <div class="result-stats">
                 <div class="stat-box">
                   <span class="stat-label">Final Score</span>
                   <span id="victoryScore" class="stat-value">0</span>
+                </div>
+                <div class="stat-box">
+                  <span class="stat-label">Base / Bonus</span>
+                  <span id="victoryScoreBreakdown" class="stat-value">0 / 0</span>
                 </div>
                 <div class="stat-box">
                   <span class="stat-label">Collected</span>
@@ -623,6 +701,10 @@
                   <span class="stat-label">Best Combo</span>
                   <span id="victoryBestCombo" class="stat-value">0</span>
                 </div>
+              </div>
+              <div id="victoryAchievementsBox" class="summary-achievements" hidden>
+                <span class="stat-label">Achievements Unlocked</span>
+                <div id="victoryAchievementsList" class="achievement-chips"></div>
               </div>
 
               <div class="result-actions">
@@ -702,7 +784,7 @@
       </main>
 
       <footer class="game-footer">
-        <span>Phase 12 &ndash; Sound and Rhythm System</span>
+        <span>Phase 15 &ndash; Professional HUD System</span>
         <span class="footer-dot" aria-hidden="true">&bull;</span>
         <span>5 Musical Worlds &bull; HTML5 Canvas</span>
       </footer>

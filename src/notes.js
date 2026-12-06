@@ -3,6 +3,11 @@ import {
   applyCollectedNoteEffect,
   applySlowMotionToEntity,
 } from './powerups.js';
+import {
+  resetCombo,
+  subtractScore,
+  updateCombo,
+} from './scoring.js';
 
 export const DEFAULT_NOTE_SPAWN_INTERVAL = 0.95;
 
@@ -294,9 +299,11 @@ export function collectNote(state, note, randomFn = Math.random) {
 
   if (note.isCollectible) {
     state.caughtNotes += 1;
+    updateCombo(state);
     applyCollectedNoteEffect(state, note, randomFn);
   } else {
-    state.score += note.points;
+    resetCombo(state);
+    subtractScore(state, Math.abs(note.points));
   }
 
   cleanupInactiveNotes(state);
@@ -335,9 +342,11 @@ export function updateNotes(state, dt = 0, stageHeight = STAGE_HEIGHT) {
       note.active = false;
       if (note.isCollectible) {
         state.caughtNotes += 1;
+        updateCombo(state);
         applyCollectedNoteEffect(state, note);
       } else {
-        state.score += note.points;
+        resetCombo(state);
+        subtractScore(state, Math.abs(note.points));
       }
       continue;
     }
@@ -346,6 +355,7 @@ export function updateNotes(state, dt = 0, stageHeight = STAGE_HEIGHT) {
       note.active = false;
       if (note.isCollectible) {
         state.missedNotes += 1;
+        resetCombo(state);
       }
       continue;
     }

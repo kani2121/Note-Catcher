@@ -910,8 +910,59 @@ export function playSoundEffect(effect, soundEnabledOrState = true, options = {}
         ],
         soundEnabledOrState
       );
+    case 'combo-milestone':
+      return playToneSequence(
+        [
+          { freq: 587.33, duration: 0.08, delay: 0, type: 'triangle', gain: 0.08 },
+          { freq: 880.0, duration: 0.13, delay: 0.06, type: 'sine', gain: 0.085 },
+        ],
+        soundEnabledOrState
+      );
+    case 'achievement':
+      return playToneSequence(
+        [
+          { freq: 659.25, duration: 0.08, delay: 0, type: 'triangle', gain: 0.085 },
+          { freq: 783.99, duration: 0.08, delay: 0.07, type: 'triangle', gain: 0.085 },
+          { freq: 1046.5, duration: 0.18, delay: 0.14, type: 'sine', gain: 0.09 },
+        ],
+        soundEnabledOrState
+      );
+    case 'high-score':
+      return playToneSequence(
+        [
+          { freq: 523.25, duration: 0.09, delay: 0, type: 'triangle', gain: 0.085 },
+          { freq: 783.99, duration: 0.09, delay: 0.08, type: 'triangle', gain: 0.09 },
+          { freq: 1046.5, duration: 0.2, delay: 0.16, type: 'sine', gain: 0.095 },
+        ],
+        soundEnabledOrState
+      );
+    case 'health-lost':
+      return playToneSequence(
+        [
+          { freq: 261.63, duration: 0.09, delay: 0, type: 'triangle', gain: 0.075 },
+          { freq: 196.0, duration: 0.14, delay: 0.06, type: 'sawtooth', gain: 0.065 },
+        ],
+        soundEnabledOrState
+      );
+    case 'low-health':
+      return playToneSequence(
+        [
+          { freq: 392.0, duration: 0.09, delay: 0, type: 'sine', gain: 0.07 },
+          { freq: 523.25, duration: 0.09, delay: 0.1, type: 'sine', gain: 0.07 },
+        ],
+        soundEnabledOrState
+      );
+    case 'health-restore':
+      return playToneSequence(
+        [
+          { freq: 523.25, duration: 0.09, delay: 0, type: 'sine', gain: 0.075 },
+          { freq: 659.25, duration: 0.14, delay: 0.07, type: 'triangle', gain: 0.08 },
+        ],
+        soundEnabledOrState
+      );
     case 'fail':
     case 'game-failed':
+    case 'game-over':
       return playToneSequence(
         [
           { freq: 329.63, duration: 0.14, delay: 0, type: 'triangle', gain: 0.07 },

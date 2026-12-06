@@ -11,6 +11,22 @@ import {
   calculateStars,
   generateSequence,
 } from './level1.js';
+import {
+  addScore,
+  finalizeLevelCompletion,
+  resetCombo,
+  resetLevelScoring,
+  subtractScore,
+  syncAccuracyState,
+  updateCombo,
+} from './scoring.js';
+import { checkAchievements } from './achievements.js';
+import {
+  checkGameOver,
+  registerMistake,
+  resetHealth,
+  triggerGameOver,
+} from './health.js';
 
 export const LEVEL3_TIME_LIMIT = 90;
 export const LEVEL3_MAX_MISTAKES = 5;
@@ -95,7 +111,8 @@ export function startLevel3(state, randomFn = Math.random) {
 
   state.currentLevel = 3;
   state.status = 'playing';
-  state.score = 0;
+  resetLevelScoring(state);
+  resetHealth(state, state.selectedDifficulty, 3);
   state.timer = 0;
   state.caughtNotes = 0;
   state.missedNotes = 0;
@@ -143,11 +160,9 @@ export function retryLevel3(state, randomFn = Math.random) {
  * @param {string} reason
  */
 function failLevel3(state, reason) {
-  state.status = 'level-failed';
-  state.failReason = reason;
-  state.memoryPreviewActive = false;
-  state.memoryInputActive = false;
-  state.accuracy = calculateAccuracy(
+  triggerGameOver(state, reason);
+  syncAccuracyState(
+    state,
     state.correctSelections,
     state.incorrectSelections,
     0
@@ -228,13 +243,16 @@ export function submitMemoryNote(state, pitch) {
     state.correctSelections += 1;
     state.correctCatches += 1;
     state.caughtNotes += 1;
-    state.score += roundConfig.pointsPerNote;
+    updateCombo(state);
+    addScore(state, roundConfig.pointsPerNote, { applyCombo: true });
+    checkAchievements(state);
 
     const completedRound = state.memoryProgress >= state.memorySequence.length;
 
     if (completedRound) {
-      state.score += roundConfig.completionBonus;
-      state.accuracy = calculateAccuracy(
+      addScore(state, roundConfig.completionBonus, { applyCombo: false, isPureBonus: true });
+      syncAccuracyState(
+        state,
         state.correctSelections,
         state.incorrectSelections,
         0
@@ -254,10 +272,12 @@ export function submitMemoryNote(state, pitch) {
       if (!state.levelsCompleted.includes(3)) {
         state.levelsCompleted.push(3);
       }
+      finalizeLevelCompletion(state);
       return { matched: true, completedRound: true, completedLevel: true };
     }
 
-    state.accuracy = calculateAccuracy(
+    syncAccuracyState(
+      state,
       state.correctSelections,
       state.incorrectSelections,
       0
@@ -266,19 +286,25 @@ export function submitMemoryNote(state, pitch) {
     return { matched: true, completedRound: false, completedLevel: false };
   }
 
+  const mistakeRes = registerMistake(state, {
+    kind: 'incorrect-memory',
+    reason: 'Too many incorrect memory selections!',
+    scorePenalty: 5,
+    bypassShield: true,
+  });
   state.incorrectSelections += 1;
   state.incorrectCatches += 1;
-  state.score = Math.max(0, state.score - 5);
   state.playerSequence = [];
   state.memoryProgress = 0;
-  state.accuracy = calculateAccuracy(
+  syncAccuracyState(
+    state,
     state.correctSelections,
     state.incorrectSelections,
     0
   );
   state.memoryFeedback = `Oops! ${pitch} was wrong. Repeat from step 1!`;
 
-  if (state.incorrectSelections >= state.maxMistakes) {
+  if (mistakeRes.gameOver || checkGameOver(state)) {
     failLevel3(state, 'Too many incorrect memory selections!');
   }
 

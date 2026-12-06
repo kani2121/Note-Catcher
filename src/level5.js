@@ -37,6 +37,23 @@ import {
   validateNoteSequenceCatch,
 } from './level1.js';
 import {
+  addScore,
+  finalizeLevelCompletion,
+  resetCombo,
+  resetLevelScoring,
+  subtractScore,
+  syncAccuracyState,
+  updateCombo,
+} from './scoring.js';
+import { checkAchievements } from './achievements.js';
+import {
+  checkGameOver,
+  registerMistake,
+  resetHealth,
+  restoreHealth,
+  triggerGameOver,
+} from './health.js';
+import {
   LANE_CONFIGS,
   calculateLanePositions,
   updateLevel2Player,
@@ -289,7 +306,8 @@ export function initLevel5(state) {
   state.performanceStarted = false;
   state.performanceCompleted = false;
   state.finalVictory = false;
-  state.score = 0;
+  resetLevelScoring(state);
+  resetHealth(state, state.selectedDifficulty, 5);
   state.finalScore = 0;
   state.stageScores = { 1: 0, 2: 0, 3: 0, 4: 0, melody: 0 };
   state.timer = 0;
@@ -400,18 +418,14 @@ export function advanceFinalStage(state, nextStage, randomFn = Math.random) {
  * @param {number} basePoints
  */
 function recordCorrectCatch(state, basePoints) {
-  state.comboCount += 1;
-  state.bestCombo = Math.max(state.bestCombo, state.comboCount);
-  const comboBonus = Math.min(10, (state.comboCount - 1) * 2);
-  const earned = basePoints + comboBonus;
-
-  state.score += earned;
-  state.finalScore = state.score;
+  updateCombo(state);
+  const earned = addScore(state, basePoints, { applyCombo: true });
   const stageKey = state.finalStage === 5 ? 'melody' : state.finalStage;
-  state.stageScores[stageKey] = (state.stageScores[stageKey] || 0) + earned;
+  state.stageScores[stageKey] = (state.stageScores[stageKey] || 0) + earned.totalAdded;
 
   state.caughtNotes += 1;
   state.correctCatches += 1;
+  checkAchievements(state);
 }
 
 /**
@@ -421,34 +435,35 @@ function recordCorrectCatch(state, basePoints) {
  * @param {string} feedbackMessage
  * @returns {boolean} True if performance failed.
  */
-function recordMistake(state, feedbackMessage) {
-  state.comboCount = 0;
-  state.incorrectCatches += 1;
-  state.totalMistakes = state.incorrectCatches;
-  state.score = Math.max(0, state.score - 5);
-  state.finalScore = state.score;
-  state.finalFeedback = feedbackMessage;
+function recordMistake(state, feedbackMessage, options = {}) {
+  const res = registerMistake(state, {
+    kind: options.kind || 'incorrect-action',
+    reason: feedbackMessage,
+    eventId: options.eventId || null,
+    scorePenalty: 5,
+    bypassShield: Boolean(options.bypassShield),
+  });
+  if (res.protectedByShield) {
+    return { failed: false, protectedByShield: true };
+  }
+  if (!res.ignoredDuplicate) {
+    state.incorrectCatches += 1;
+    state.totalMistakes = Math.max(state.totalMistakes || 0, state.incorrectCatches);
+    state.finalFeedback = feedbackMessage;
+  }
 
-  if (state.totalMistakes >= state.maxMistakes) {
-    state.status = 'level-failed';
-    state.failReason = 'Too many mistakes during the Final Symphony!';
-    state.activeNotes = [];
-    state.memoryPreviewActive = false;
-    state.memoryInputActive = false;
-    state.gravityShiftActive = false;
-    state.gravityDirection = 'normal';
-    state.accuracy = calculateAccuracy(
+  if (res.gameOver || checkGameOver(state)) {
+    triggerGameOver(state, 'Too many mistakes during the Final Symphony!');
+    syncAccuracyState(
+      state,
       state.correctCatches,
       state.incorrectCatches,
       state.missedNotes
     );
-    if (state.player) {
-      state.player.direction = 'idle';
-    }
-    return true;
+    return { failed: true, protectedByShield: false };
   }
 
-  return false;
+  return { failed: false, protectedByShield: false };
 }
 
 /**
@@ -462,15 +477,15 @@ function completeFinalVictory(state) {
   }
 
   const melodyBonus = getFinalStageConfig(5).completionBonus;
-  state.score += melodyBonus;
-  state.finalScore = state.score;
+  addScore(state, melodyBonus, { applyCombo: false, isPureBonus: true });
   state.stageScores.melody = (state.stageScores.melody || 0) + melodyBonus;
 
   state.performanceCompleted = true;
   state.finalVictory = true;
   state.status = 'level-complete';
   state.activeNotes = [];
-  state.accuracy = calculateAccuracy(
+  syncAccuracyState(
+    state,
     state.correctCatches,
     state.incorrectCatches,
     state.missedNotes
@@ -481,6 +496,7 @@ function completeFinalVictory(state) {
   if (!state.levelsCompleted.includes(5)) {
     state.levelsCompleted.push(5);
   }
+  finalizeLevelCompletion(state);
   if (state.player) {
     state.player.direction = 'idle';
   }
@@ -714,13 +730,18 @@ export function submitFinalMemoryNote(state, pitch, randomFn = Math.random) {
   state.playerSequence = [];
   state.memoryProgress = 0;
   state.stageProgress = 0;
-  const failed = recordMistake(state, `Wrong echo note (${pitch})! Repeat from step 1.`);
-  state.accuracy = calculateAccuracy(
+  const mistakeOutcome = recordMistake(
+    state,
+    `Wrong echo note (${pitch})! Repeat from step 1.`,
+    { kind: 'incorrect-memory', bypassShield: true }
+  );
+  syncAccuracyState(
+    state,
     state.correctCatches,
     state.incorrectCatches,
     state.missedNotes
   );
-  return { matched: false, stageCompleted: false, failed };
+  return { matched: false, stageCompleted: false, failed: mistakeOutcome.failed };
 }
 
 /**
@@ -876,14 +897,18 @@ export function updateLevel5(
           obs.hitFlash = 1;
           state.playerInvulnTimer = PLAYER_INVULN_DURATION;
 
-          if (tryConsumeShield(state, 'Cosmic Barrier')) {
+          const obsRes = recordMistake(state, 'Hit a cosmic barrier! -5 pts', {
+            kind: 'obstacle',
+            eventId: `l5-obs-${obs.id || 0}-${Math.round((state.timer || 0) * 100)}`,
+          });
+          if (obsRes.protectedByShield) {
             state.finalFeedback = 'Shield blocked the cosmic barrier!';
             events.shieldBlocked = true;
             break;
           }
 
           events.obstacleHit = true;
-          if (recordMistake(state, 'Hit a cosmic barrier! -5 pts')) {
+          if (obsRes.failed) {
             events.failed = true;
             return events;
           }
@@ -922,12 +947,14 @@ export function updateLevel5(
 
       if (state.finalStage === 1 || state.finalStage === 5) {
         if (SPECIAL_NOTE_TYPES.includes(note.type)) {
+          updateCombo(state);
           const effect = applyCollectedNoteEffect(state, note, randomFn);
           state.caughtNotes += 1;
           state.correctCatches += 1;
           events.caughtType = effect.soundEffect;
           events.popupText = effect.popupText;
           events.popupColor = effect.popupColor;
+          checkAchievements(state);
           continue;
         }
 
@@ -955,33 +982,41 @@ export function updateLevel5(
             advanceTrigger = true;
             break;
           }
-        } else if (tryConsumeShield(state, 'Sequence Mistake')) {
-          events.shieldBlocked = true;
-          events.caughtType = 'shield-block';
         } else {
-          if (state.finalStage === 5) {
-            state.finalMelodyProgress = 0;
-            state.stageProgress = 0;
+          const seqErr = recordMistake(state, 'Incorrect sequence note! Progress reset.', {
+            kind: note.type === 'red' ? 'red-hazard' : 'incorrect-sequence',
+            eventId: note.id ? `l5-seq-${note.id}` : null,
+          });
+          if (seqErr.protectedByShield) {
+            events.shieldBlocked = true;
+            events.caughtType = 'shield-block';
           } else {
-            state.sequenceProgress = 0;
-            state.stageProgress = 0;
-          }
-          events.caughtType = 'wrong';
-          if (recordMistake(state, 'Incorrect sequence note! Progress reset.')) {
-            events.failed = true;
-            return events;
+            if (state.finalStage === 5) {
+              state.finalMelodyProgress = 0;
+              state.stageProgress = 0;
+            } else {
+              state.sequenceProgress = 0;
+              state.stageProgress = 0;
+            }
+            events.caughtType = 'wrong';
+            if (seqErr.failed) {
+              events.failed = true;
+              return events;
+            }
           }
         }
       } else {
         // Stage 2 or Stage 4 note collection
         if (note.isCollectible) {
           if (SPECIAL_NOTE_TYPES.includes(note.type)) {
+            updateCombo(state);
             const effect = applyCollectedNoteEffect(state, note, randomFn);
             state.caughtNotes += 1;
             state.correctCatches += 1;
             events.caughtType = effect.soundEffect;
             events.popupText = effect.popupText;
             events.popupColor = effect.popupColor;
+            checkAchievements(state);
           } else {
             recordCorrectCatch(state, note.points);
             events.caughtType = note.type === 'golden' ? 'golden' : 'catch';
@@ -997,14 +1032,20 @@ export function updateLevel5(
             advanceTrigger = true;
             break;
           }
-        } else if (tryConsumeShield(state, 'Red Hazard')) {
-          events.shieldBlocked = true;
-          events.caughtType = 'shield-block';
         } else {
-          events.caughtType = 'wrong';
-          if (recordMistake(state, 'Caught a red hazard note! -5 pts')) {
-            events.failed = true;
-            return events;
+          const hazardRes = recordMistake(state, 'Caught a red hazard note! -5 pts', {
+            kind: 'red-hazard',
+            eventId: note.id ? `l5-haz-${note.id}` : null,
+          });
+          if (hazardRes.protectedByShield) {
+            events.shieldBlocked = true;
+            events.caughtType = 'shield-block';
+          } else {
+            events.caughtType = 'wrong';
+            if (hazardRes.failed) {
+              events.failed = true;
+              return events;
+            }
           }
         }
       }
@@ -1012,15 +1053,31 @@ export function updateLevel5(
     }
 
     if (note.y >= stageHeight) {
+      let shouldCountMiss = false;
       if (state.finalStage === 1 || state.finalStage === 5) {
         const seq = state.finalStage === 5 ? state.finalMelody : state.targetSequence;
         const progress =
           state.finalStage === 5 ? state.finalMelodyProgress : state.sequenceProgress;
         if (note.type !== 'red' && note.pitch === seq?.[progress]) {
-          state.missedNotes += 1;
+          shouldCountMiss = true;
         }
       } else if (note.isCollectible) {
-        state.missedNotes += 1;
+        shouldCountMiss = true;
+      }
+
+      if (shouldCountMiss) {
+        const missRes = registerMistake(state, {
+          kind: 'missed-note',
+          reason: 'Missed too many notes in The Final Symphony!',
+          eventId: note.id ? `l5-miss-${note.id}` : null,
+          scorePenalty: 0,
+        });
+        if (missRes.gameOver) {
+          triggerGameOver(state, state.failReason || 'Missed too many notes in The Final Symphony!');
+          syncAccuracyState(state, state.correctCatches, state.incorrectCatches, state.missedNotes);
+          events.failed = true;
+          return events;
+        }
       }
       continue;
     }
@@ -1028,7 +1085,8 @@ export function updateLevel5(
     remainingNotes.push(note);
   }
 
-  state.accuracy = calculateAccuracy(
+  syncAccuracyState(
+    state,
     state.correctCatches,
     state.incorrectCatches,
     state.missedNotes
@@ -1036,9 +1094,10 @@ export function updateLevel5(
 
   if (advanceTrigger) {
     if (state.finalStage < 5) {
+      restoreHealth(state, 1, `L5-S${state.finalStage}`);
+      state.currentRoundMistakes = 0;
       const cfg = getFinalStageConfig(state.finalStage);
-      state.score += cfg.completionBonus;
-      state.finalScore = state.score;
+      addScore(state, cfg.completionBonus, { applyCombo: false, isPureBonus: true });
       state.stageScores[state.finalStage] =
         (state.stageScores[state.finalStage] || 0) + cfg.completionBonus;
       events.stageCompleted = true;

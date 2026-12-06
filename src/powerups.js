@@ -1,3 +1,5 @@
+import { addScore } from './scoring.js';
+
 export const SLOW_MOTION_DURATION = 5;
 export const SLOW_MOTION_FACTOR = 0.5;
 export const RECENT_MESSAGE_DURATION = 2.6;
@@ -198,6 +200,9 @@ export function tryConsumeShield(state, reason = '') {
 
   state.shieldActive = false;
   state.shieldUsedFlash = 1.0;
+  if (state.scoreStats) {
+    state.scoreStats.shieldsUsedCount = (state.scoreStats.shieldsUsedCount || 0) + 1;
+  }
   syncActivePowerUpName(state);
   setRecentPowerUpMessage(
     state,
@@ -253,10 +258,7 @@ export function applyMysteryEffect(state, randomFn = Math.random) {
     };
   }
 
-  state.score += 30;
-  if (typeof state.finalScore === 'number' && state.currentLevel === 5) {
-    state.finalScore = state.score;
-  }
+  addScore(state, 30, { applyCombo: false, isPureBonus: true });
   setRecentPowerUpMessage(state, 'Mystery: +30 Bonus Points!');
   return {
     outcome: 'bonus-30',
@@ -285,6 +287,10 @@ export function applyCollectedNoteEffect(state, note, randomFn = Math.random) {
   }
 
   if (note.type === 'mystery') {
+    if (state.scoreStats) {
+      state.scoreStats.totalMysteryNotesCaught =
+        (state.scoreStats.totalMysteryNotesCaught || 0) + 1;
+    }
     const mystery = applyMysteryEffect(state, randomFn);
     return {
       popupText: mystery.popupText,
@@ -294,15 +300,20 @@ export function applyCollectedNoteEffect(state, note, randomFn = Math.random) {
     };
   }
 
-  state.score += note.points;
-  if (state.currentLevel === 5) {
-    state.finalScore = state.score;
+  if (note.type === 'bonus' && state.scoreStats) {
+    state.scoreStats.totalBonusNotesCaught =
+      (state.scoreStats.totalBonusNotesCaught || 0) + 1;
   }
 
+  const earned = addScore(state, note.points, {
+    applyCombo: true,
+    isPureBonus: note.type === 'bonus',
+  });
+
   if (note.type === 'bonus') {
-    setRecentPowerUpMessage(state, 'Bonus Note +50!');
+    setRecentPowerUpMessage(state, `Bonus Note +${earned.totalAdded}!`);
     return {
-      popupText: '+50 BONUS!',
+      popupText: `+${earned.totalAdded} BONUS!`,
       popupColor: '#ffd166',
       soundEffect: 'bonus',
       isSpecialEffect: true,
@@ -330,7 +341,7 @@ export function applyCollectedNoteEffect(state, note, randomFn = Math.random) {
   }
 
   return {
-    popupText: `+${note.points}`,
+    popupText: `+${earned.totalAdded}`,
     popupColor: note.type === 'golden' ? '#ffd166' : '#38f2e5',
     soundEffect: note.type === 'golden' ? 'golden' : 'catch',
     isSpecialEffect: false,

@@ -18,6 +18,8 @@ import {
 } from './difficulty.js';
 import { DEFAULT_AUDIO_SETTINGS } from './audio.js';
 import { LEVEL_RHYTHM_CONFIGS } from './rhythm.js';
+import { createDefaultHighScores } from './scoring.js';
+import { DEFAULT_MAX_HEALTH } from './health.js';
 
 /**
  * Creates a fresh, reusable initial game state for NOTE CATCHER.
@@ -130,5 +132,36 @@ export function createInitialState() {
     beatPulse: 0,
     audioInitialized: false,
     audioPaused: false,
+    currentScore: 0,
+    baseScore: 0,
+    bonusScore: 0,
+    currentCombo: 0,
+    highestCombo: 0,
+    comboMultiplier: 1,
+    successfulActions: 0,
+    totalRequiredActions: 0,
+    unlockedAchievements: [],
+    recentAchievements: [],
+    highScores: createDefaultHighScores(),
+    scoreStats: {
+      totalBonusNotesCaught: 0,
+      totalMysteryNotesCaught: 0,
+      shieldsUsedCount: 0,
+    },
+    levelRating: null,
+    completionReward: null,
+    completionRewardAwarded: false,
+    finalPerformance: null,
+    currentHealth: DEFAULT_MAX_HEALTH,
+    maxHealth: DEFAULT_MAX_HEALTH,
+    currentRoundMistakes: 0,
+    currentLevelMistakes: 0,
+    incorrectActions: 0,
+    shieldProtectedMistakes: 0,
+    lowHealthWarning: false,
+    isGameOver: false,
+    missGraceCounter: 0,
+    restoredRoundKeys: [],
+    lastMistakeEventKey: '',
   };
 }

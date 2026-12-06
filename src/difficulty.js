@@ -33,6 +33,7 @@ export const DIFFICULTY_CONFIGS = Object.freeze({
     obstacleSpawnRate: 0.75,
     levelTimeMultiplier: 1.25,
     mistakeLimit: 7,
+    startingHealth: 5,
     sequenceLength: 3,
     sequenceLengthOffset: -1,
     patternComplexity: 'simple',
@@ -52,6 +53,7 @@ export const DIFFICULTY_CONFIGS = Object.freeze({
     obstacleSpawnRate: 1.0,
     levelTimeMultiplier: 1.0,
     mistakeLimit: 5,
+    startingHealth: 3,
     sequenceLength: 4,
     sequenceLengthOffset: 0,
     patternComplexity: 'moderate',
@@ -71,6 +73,7 @@ export const DIFFICULTY_CONFIGS = Object.freeze({
     obstacleSpawnRate: 1.25,
     levelTimeMultiplier: 0.85,
     mistakeLimit: 4,
+    startingHealth: 2,
     sequenceLength: 5,
     sequenceLengthOffset: 1,
     patternComplexity: 'complex',
@@ -236,6 +239,14 @@ export function setDifficulty(state, difficultyId = 'normal') {
     state.difficultyLevel,
     state.currentRound || 1
   );
+
+  if (state.status === 'menu') {
+    state.maxHealth = config.startingHealth;
+    state.currentHealth = config.startingHealth;
+    state.lives = config.startingHealth;
+    state.lowHealthWarning = false;
+    state.isGameOver = false;
+  }
 
   return state;
 }
