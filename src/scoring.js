@@ -1,4 +1,5 @@
 import { checkAchievements } from './achievements.js';
+import { saveProgress, syncUnlockedLevels } from './levels.js';
 
 /**
  * Centralized Scoring, Combo, Rating, Reward & High-Score Manager for NOTE CATCHER (Phase 13).
@@ -506,9 +507,11 @@ export function finalizeLevelCompletion(state, explicitStorage = null) {
   }
 
   calculateLevelReward(state);
+  syncUnlockedLevels(state);
   const newlyUnlocked = checkAchievements(state, state.scoreStats, explicitStorage);
   const highScoreResult = updateHighScores(state, explicitStorage);
   const summary = calculateFinalScore(state, highScoreResult);
+  saveProgress(state, explicitStorage);
 
   return {
     summary,

@@ -163,5 +163,7 @@ export function createInitialState() {
     missGraceCounter: 0,
     restoredRoundKeys: [],
     lastMistakeEventKey: '',
+    selectedLevel: 1,
+    unlockedLevels: [1],
   };
 }

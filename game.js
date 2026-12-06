@@ -84,6 +84,18 @@ import {
   createHudPresenter,
 } from './src/hud.js';
 import {
+  applySavedProgress,
+  canStartLevel,
+  getAllLevelCards,
+  getLevelCardData,
+  getProgressSummary,
+  openLevelSelect,
+  resetProgress,
+  saveProgress,
+  selectLevelCard,
+  syncUnlockedLevels,
+} from './src/levels.js';
+import {
   getFinalStageConfig,
   initLevel5,
   retryLevel5,
@@ -2325,6 +2337,19 @@ function renderUI(state, elements, selectedWorld) {
       btn.setAttribute('aria-pressed', String(selectedDifficulty === mode));
     }
   }
+  const lsDiffButtons = [
+    ['easy', elements.lsDiffEasyBtn],
+    ['normal', elements.lsDiffNormalBtn],
+    ['hard', elements.lsDiffHardBtn],
+  ];
+  for (const [mode, btn] of lsDiffButtons) {
+    if (btn) {
+      btn.classList.toggle('is-selected', selectedDifficulty === mode);
+      btn.setAttribute('aria-pressed', String(selectedDifficulty === mode));
+    }
+  }
+
+  renderLevelSelectScreen(state, elements);
 
   const isPlaying = state.status === 'playing';
   const isMemoryPlaying =
@@ -2343,6 +2368,9 @@ function renderUI(state, elements, selectedWorld) {
   }
   if (elements.audioSettingsPanel) {
     elements.audioSettingsPanel.hidden = state.status !== 'audio-settings';
+  }
+  if (elements.levelSelectScreen) {
+    elements.levelSelectScreen.hidden = state.status !== 'level-select';
   }
   if (elements.finalIntroScreen) {
     elements.finalIntroScreen.hidden = state.status !== 'final-intro';
@@ -2393,8 +2421,7 @@ function populateStaticCopy(elements, onMemoryPadSelect) {
     }
   }
 
-  if (elements.memoryPadRow) {
-    elements.memoryPadRow.innerHTML = '';
+  elements.memoryPadRow &&
     MUSICAL_PITCHES.forEach((pitch, index) => {
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -2405,6 +2432,153 @@ function populateStaticCopy(elements, onMemoryPadSelect) {
       btn.addEventListener('click', () => onMemoryPadSelect(pitch, index));
       elements.memoryPadRow.appendChild(btn);
     });
+}
+
+function renderLevelSelectScreen(state, elements) {
+  const cards = getAllLevelCards(state);
+  const worldBtns = [
+    elements.selectWorld1Btn,
+    elements.selectWorld2Btn,
+    elements.selectWorld3Btn,
+    elements.selectWorld4Btn,
+    elements.selectWorld5Btn,
+  ];
+  cards.forEach((card, i) => {
+    const chip = worldBtns[i];
+    if (chip) {
+      chip.classList.toggle('is-locked', !card.unlocked);
+      chip.title = card.unlocked ? card.description : card.unlockRequirement;
+    }
+  });
+
+  if (!elements.levelCardsGrid) {
+    return;
+  }
+
+  const summary = getProgressSummary(state);
+  if (elements.levelProgressSummary) {
+    elements.levelProgressSummary.textContent = `Completed: ${summary.completedCount}/${summary.totalLevels} \u2022 Unlocked: ${summary.unlockedCount}/${summary.totalLevels} \u2022 Rewards: ${summary.totalRewardsCount}/13`;
+  }
+  if (elements.overallCampaignProgressFill) {
+    const w = `${summary.overallProgressPercent}%`;
+    if (elements.overallCampaignProgressFill.style.width !== w) {
+      elements.overallCampaignProgressFill.style.width = w;
+    }
+  }
+
+  const buttons = elements.levelCardsGrid.querySelectorAll('.level-card-btn');
+  cards.forEach((card, index) => {
+    const btn = buttons[index];
+    if (!btn) return;
+    btn.classList.toggle('is-selected', card.selected);
+    btn.classList.toggle('is-locked', !card.unlocked);
+    btn.setAttribute('aria-pressed', String(card.selected));
+    const badge = btn.querySelector('.card-status-badge');
+    if (badge) {
+      badge.className = `card-status-badge ${card.completed ? 'is-completed' : card.unlocked ? 'is-unlocked' : 'is-locked'}`;
+      badge.textContent = card.completed ? '\u2713 CLEARED' : card.unlocked ? 'UNLOCKED' : '\uD83D\uDD12 LOCKED';
+    }
+    const metaEl = btn.querySelector('.card-best-score');
+    if (metaEl) metaEl.textContent = `Best: ${card.bestScore}`;
+    const diffEl = btn.querySelector('.card-diff-label');
+    if (diffEl) diffEl.textContent = card.difficultyLabel;
+  });
+
+  const selectedCard = getLevelCardData(state, state.selectedLevel || 1);
+  if (elements.previewArtBox) {
+    elements.previewArtBox.className = `preview-art-box theme-${selectedCard.theme}`;
+  }
+  if (elements.previewLevelBadge) {
+    elements.previewLevelBadge.textContent = `LEVEL ${selectedCard.levelNumber}`;
+  }
+  if (elements.previewStatusBadge) {
+    elements.previewStatusBadge.className = `preview-status-badge ${selectedCard.completed ? 'is-completed' : selectedCard.unlocked ? 'is-unlocked' : 'is-locked'}`;
+    elements.previewStatusBadge.textContent = selectedCard.completed
+      ? '\u2713 COMPLETED'
+      : selectedCard.unlocked
+        ? 'UNLOCKED'
+        : '\uD83D\uDD12 LOCKED';
+  }
+  if (elements.previewTitle) elements.previewTitle.textContent = selectedCard.title;
+  if (elements.previewSubtitle) elements.previewSubtitle.textContent = selectedCard.subtitle;
+  if (elements.previewDescription) elements.previewDescription.textContent = selectedCard.description;
+  if (elements.previewMechanic) elements.previewMechanic.textContent = selectedCard.mechanic;
+  if (elements.previewDifficulty) elements.previewDifficulty.textContent = selectedCard.difficultyLabel;
+  if (elements.previewBestScore) elements.previewBestScore.textContent = String(selectedCard.bestScore);
+  if (elements.previewUnlockNote) {
+    elements.previewUnlockNote.textContent = selectedCard.unlocked
+      ? 'Ready to play!'
+      : `Requirement: ${selectedCard.unlockRequirement}`;
+  }
+  if (elements.playSelectedLevelBtn) {
+    elements.playSelectedLevelBtn.disabled = !selectedCard.unlocked;
+    elements.playSelectedLevelBtn.textContent = selectedCard.unlocked
+      ? `PLAY LEVEL ${selectedCard.levelNumber}`
+      : `\uD83D\uDD12 LOCKED \u2013 LEVEL ${selectedCard.levelNumber}`;
+  }
+}
+
+function buildLevelSelectCards(state, elements, onSelectCard) {
+  if (!elements.levelCardsGrid) {
+    return;
+  }
+  elements.levelCardsGrid.innerHTML = '';
+  const cards = getAllLevelCards(state);
+  for (const card of cards) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.id = `levelCard${card.levelNumber}Btn`;
+    btn.className = `level-card-btn${card.selected ? ' is-selected' : ''}${card.unlocked ? '' : ' is-locked'}`;
+    btn.setAttribute('data-level', String(card.levelNumber));
+    btn.setAttribute('role', 'listitem');
+
+    const art = document.createElement('div');
+    art.className = `level-card-art theme-${card.theme}`;
+
+    const numBadge = document.createElement('span');
+    numBadge.className = 'card-num-badge';
+    numBadge.textContent = `LVL ${card.levelNumber}`;
+
+    const statusBadge = document.createElement('span');
+    statusBadge.className = 'card-status-badge';
+
+    art.appendChild(numBadge);
+    art.appendChild(statusBadge);
+
+    const content = document.createElement('div');
+    content.className = 'level-card-content';
+
+    const title = document.createElement('span');
+    title.className = 'level-card-title';
+    title.textContent = card.title;
+
+    const desc = document.createElement('span');
+    desc.className = 'level-card-desc';
+    desc.textContent = card.description;
+
+    const meta = document.createElement('div');
+    meta.className = 'level-card-meta';
+
+    const diffSpan = document.createElement('span');
+    diffSpan.className = 'card-diff-label';
+    diffSpan.textContent = card.difficultyLabel;
+
+    const bestSpan = document.createElement('span');
+    bestSpan.className = 'card-best-score';
+    bestSpan.textContent = `Best: ${card.bestScore}`;
+
+    meta.appendChild(diffSpan);
+    meta.appendChild(bestSpan);
+
+    content.appendChild(title);
+    content.appendChild(desc);
+    content.appendChild(meta);
+
+    btn.appendChild(art);
+    btn.appendChild(content);
+
+    btn.addEventListener('click', () => onSelectCard(card.levelNumber));
+    elements.levelCardsGrid.appendChild(btn);
   }
 }
 
@@ -2492,6 +2666,7 @@ function bootstrap() {
   const game = initializeGame();
   game.state.highScores = loadHighScores();
   game.state.unlockedAchievements = loadUnlockedAchievements();
+  applySavedProgress(game.state);
   const savedAudio = loadAudioSettings();
   game.state.musicEnabled = savedAudio.musicEnabled;
   game.state.soundEffectsEnabled = savedAudio.soundEffectsEnabled;
@@ -2543,6 +2718,30 @@ function bootstrap() {
     difficultyEasyBtn: document.getElementById('difficultyEasyBtn'),
     difficultyNormalBtn: document.getElementById('difficultyNormalBtn'),
     difficultyHardBtn: document.getElementById('difficultyHardBtn'),
+    levelSelectBtn: document.getElementById('levelSelectBtn'),
+    levelSelectScreen: document.getElementById('levelSelectScreen'),
+    levelCardsGrid: document.getElementById('levelCardsGrid'),
+    levelProgressSummary: document.getElementById('levelProgressSummary'),
+    overallCampaignProgressFill: document.getElementById('overallCampaignProgressFill'),
+    previewArtBox: document.getElementById('previewArtBox'),
+    previewLevelBadge: document.getElementById('previewLevelBadge'),
+    previewStatusBadge: document.getElementById('previewStatusBadge'),
+    previewTitle: document.getElementById('previewTitle'),
+    previewSubtitle: document.getElementById('previewSubtitle'),
+    previewDescription: document.getElementById('previewDescription'),
+    previewMechanic: document.getElementById('previewMechanic'),
+    previewDifficulty: document.getElementById('previewDifficulty'),
+    previewBestScore: document.getElementById('previewBestScore'),
+    previewUnlockNote: document.getElementById('previewUnlockNote'),
+    lsDiffEasyBtn: document.getElementById('lsDiffEasyBtn'),
+    lsDiffNormalBtn: document.getElementById('lsDiffNormalBtn'),
+    lsDiffHardBtn: document.getElementById('lsDiffHardBtn'),
+    playSelectedLevelBtn: document.getElementById('playSelectedLevelBtn'),
+    backFromLevelSelectBtn: document.getElementById('backFromLevelSelectBtn'),
+    resetProgressBtn: document.getElementById('resetProgressBtn'),
+    resetConfirmRow: document.getElementById('resetConfirmRow'),
+    confirmResetBtn: document.getElementById('confirmResetBtn'),
+    cancelResetBtn: document.getElementById('cancelResetBtn'),
     audioSettingsBtn: document.getElementById('audioSettingsBtn'),
     audioSettingsPanel: document.getElementById('audioSettingsPanel'),
     menuMusicToggleBtn: document.getElementById('menuMusicToggleBtn'),
@@ -2793,6 +2992,16 @@ function bootstrap() {
   };
 
   const startSelectedWorld = () => {
+    const check = canStartLevel(game.state, selectedWorld);
+    if (!check.allowed) {
+      ensureBrowserAudioReady();
+      openLevelSelect(game.state);
+      selectLevelCard(game.state, selectedWorld);
+      playSoundEffect('wrong', game.state);
+      renderUI(game.state, elements, selectedWorld);
+      return;
+    }
+
     ensureBrowserAudioReady();
     clearInputs();
     spawnTimer = 0;
@@ -2873,46 +3082,39 @@ function bootstrap() {
   };
 
   populateStaticCopy(elements, handleMemoryPadSelect);
+  buildLevelSelectCards(game.state, elements, (lvl) => {
+    ensureBrowserAudioReady();
+    selectedWorld = lvl;
+    selectLevelCard(game.state, lvl);
+    playSoundEffect('button', game.state);
+    renderUI(game.state, elements, selectedWorld);
+  });
   renderUI(game.state, elements, selectedWorld);
 
-  elements.selectWorld1Btn?.addEventListener('click', () => {
+  const selectMenuWorld = (lvl) => {
     ensureBrowserAudioReady();
-    selectedWorld = 1;
-    playSoundEffect('button', game.state);
+    const check = canStartLevel(game.state, lvl);
+    selectedWorld = lvl;
+    selectLevelCard(game.state, lvl);
+    if (!check.allowed) {
+      openLevelSelect(game.state);
+      playSoundEffect('wrong', game.state);
+    } else {
+      playSoundEffect('button', game.state);
+    }
     renderUI(game.state, elements, selectedWorld);
-  });
+  };
 
-  elements.selectWorld2Btn?.addEventListener('click', () => {
-    ensureBrowserAudioReady();
-    selectedWorld = 2;
-    playSoundEffect('button', game.state);
-    renderUI(game.state, elements, selectedWorld);
-  });
-
-  elements.selectWorld3Btn?.addEventListener('click', () => {
-    ensureBrowserAudioReady();
-    selectedWorld = 3;
-    playSoundEffect('button', game.state);
-    renderUI(game.state, elements, selectedWorld);
-  });
-
-  elements.selectWorld4Btn?.addEventListener('click', () => {
-    ensureBrowserAudioReady();
-    selectedWorld = 4;
-    playSoundEffect('button', game.state);
-    renderUI(game.state, elements, selectedWorld);
-  });
-
-  elements.selectWorld5Btn?.addEventListener('click', () => {
-    ensureBrowserAudioReady();
-    selectedWorld = 5;
-    playSoundEffect('button', game.state);
-    renderUI(game.state, elements, selectedWorld);
-  });
+  elements.selectWorld1Btn?.addEventListener('click', () => selectMenuWorld(1));
+  elements.selectWorld2Btn?.addEventListener('click', () => selectMenuWorld(2));
+  elements.selectWorld3Btn?.addEventListener('click', () => selectMenuWorld(3));
+  elements.selectWorld4Btn?.addEventListener('click', () => selectMenuWorld(4));
+  elements.selectWorld5Btn?.addEventListener('click', () => selectMenuWorld(5));
 
   const handleSelectDifficulty = (mode) => {
     ensureBrowserAudioReady();
     setDifficulty(game.state, mode);
+    saveProgress(game.state);
     playSoundEffect('button', game.state);
     renderUI(game.state, elements, selectedWorld);
   };
@@ -2920,6 +3122,45 @@ function bootstrap() {
   elements.difficultyEasyBtn?.addEventListener('click', () => handleSelectDifficulty('easy'));
   elements.difficultyNormalBtn?.addEventListener('click', () => handleSelectDifficulty('normal'));
   elements.difficultyHardBtn?.addEventListener('click', () => handleSelectDifficulty('hard'));
+  elements.lsDiffEasyBtn?.addEventListener('click', () => handleSelectDifficulty('easy'));
+  elements.lsDiffNormalBtn?.addEventListener('click', () => handleSelectDifficulty('normal'));
+  elements.lsDiffHardBtn?.addEventListener('click', () => handleSelectDifficulty('hard'));
+
+  const handleOpenLevelSelect = () => {
+    ensureBrowserAudioReady();
+    clearInputs();
+    stopAllAudio(game.state);
+    syncUnlockedLevels(game.state);
+    openLevelSelect(game.state);
+    selectedWorld = game.state.selectedLevel || 1;
+    if (elements.resetConfirmRow) elements.resetConfirmRow.hidden = true;
+    playSoundEffect('button', game.state);
+    renderUI(game.state, elements, selectedWorld);
+  };
+
+  elements.levelSelectBtn?.addEventListener('click', handleOpenLevelSelect);
+  elements.playSelectedLevelBtn?.addEventListener('click', () => {
+    selectedWorld = game.state.selectedLevel || 1;
+    startSelectedWorld();
+  });
+  elements.backFromLevelSelectBtn?.addEventListener('click', handleReturnToMenu);
+  elements.resetProgressBtn?.addEventListener('click', () => {
+    if (elements.resetConfirmRow) {
+      elements.resetConfirmRow.hidden = !elements.resetConfirmRow.hidden;
+    }
+    playSoundEffect('button', game.state);
+  });
+  elements.cancelResetBtn?.addEventListener('click', () => {
+    if (elements.resetConfirmRow) elements.resetConfirmRow.hidden = true;
+    playSoundEffect('button', game.state);
+  });
+  elements.confirmResetBtn?.addEventListener('click', () => {
+    resetProgress(game.state);
+    selectedWorld = 1;
+    if (elements.resetConfirmRow) elements.resetConfirmRow.hidden = true;
+    playSoundEffect('button', game.state);
+    renderUI(game.state, elements, selectedWorld);
+  });
 
   const emitCaughtNoteFeedback = (events) => {
     if (events.caughtType && events.caughtPos) {
@@ -3092,16 +3333,10 @@ function bootstrap() {
   elements.backFromFinalIntroBtn?.addEventListener('click', handleReturnToMenu);
   elements.menuFromCompleteBtn?.addEventListener('click', handleReturnToMenu);
   elements.menuFromFailBtn?.addEventListener('click', handleReturnToMenu);
-  elements.levelSelectFromFailBtn?.addEventListener('click', () => {
-    handleReturnToMenu();
-    elements.selectWorld1Btn?.focus();
-  });
+  elements.levelSelectFromFailBtn?.addEventListener('click', handleOpenLevelSelect);
   elements.menuFromPauseBtn?.addEventListener('click', handleReturnToMenu);
   elements.menuFromVictoryBtn?.addEventListener('click', handleReturnToMenu);
-  elements.levelSelectFromVictoryBtn?.addEventListener('click', () => {
-    handleReturnToMenu();
-    elements.selectWorld1Btn?.focus();
-  });
+  elements.levelSelectFromVictoryBtn?.addEventListener('click', handleOpenLevelSelect);
   elements.backFromLevel5Btn?.addEventListener('click', handleReturnToMenu);
 
   window.addEventListener('keydown', (event) => {

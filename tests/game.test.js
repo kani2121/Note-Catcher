@@ -194,6 +194,23 @@ import {
   createHudPresenter,
   formatHudTime,
 } from '../src/hud.js';
+import {
+  LEVEL_METADATA,
+  PROGRESS_SAVE_VERSION,
+  applySavedProgress,
+  canStartLevel,
+  computeUnlockedLevels,
+  getAllLevelCards,
+  getLevelCardData,
+  getProgressSummary,
+  isLevelUnlocked,
+  loadProgress,
+  openLevelSelect,
+  resetProgress,
+  saveProgress,
+  selectLevelCard,
+  syncUnlockedLevels,
+} from '../src/levels.js';
 
 describe('NOTE CATCHER - Phase 1 Foundation', () => {
   describe('createInitialState()', () => {
@@ -333,6 +350,8 @@ describe('NOTE CATCHER - Phase 1 Foundation', () => {
         missGraceCounter: 0,
         restoredRoundKeys: [],
         lastMistakeEventKey: '',
+        selectedLevel: 1,
+        unlockedLevels: [1],
       });
     });
 
@@ -4174,5 +4193,250 @@ describe('NOTE CATCHER - Phase 15 Professional HUD System', () => {
     const snapshotAfter = JSON.stringify(game.state);
 
     assert.equal(snapshotAfter, snapshotBefore);
+  });
+});
+
+describe('NOTE CATCHER - Phase 16 Professional Level Selection System', () => {
+  it('1. opens and initializes the level selection screen cleanly', () => {
+    const game = initializeGame();
+    openLevelSelect(game.state);
+
+    assert.equal(game.state.status, 'level-select');
+    assert.equal(game.state.selectedLevel, 1);
+    assert.deepEqual(game.state.unlockedLevels, [1]);
+  });
+
+  it('2. displays all five level cards with unique numbers and themes', () => {
+    const game = initializeGame();
+    const cards = getAllLevelCards(game.state);
+
+    assert.equal(cards.length, 5);
+    assert.deepEqual(
+      cards.map((c) => c.levelNumber),
+      [1, 2, 3, 4, 5]
+    );
+    assert.equal(new Set(cards.map((c) => c.theme)).size, 5);
+  });
+
+  it('3. displays accurate level titles across all five cards', () => {
+    const expectedTitles = [
+      'Melody Garden',
+      'Neon Beat City',
+      'Echo Forest',
+      'Cosmic Rhythm',
+      'The Final Symphony',
+    ];
+    assert.deepEqual(
+      LEVEL_METADATA.map((m) => m.title),
+      expectedTitles
+    );
+  });
+
+  it('4. displays clear level descriptions and mechanics for every world', () => {
+    const game = initializeGame();
+    const cards = getAllLevelCards(game.state);
+    for (const card of cards) {
+      assert.ok(card.description.length >= 15);
+      assert.ok(card.mechanic.length >= 5);
+      assert.ok(card.unlockRequirement.length >= 5);
+    }
+  });
+
+  it('5. starts with Level 1 unlocked and Levels 2-5 locked by default', () => {
+    const game = initializeGame();
+    assert.equal(isLevelUnlocked(game.state, 1), true);
+    assert.equal(isLevelUnlocked(game.state, 2), false);
+    assert.equal(isLevelUnlocked(game.state, 3), false);
+    assert.equal(isLevelUnlocked(game.state, 4), false);
+    assert.equal(isLevelUnlocked(game.state, 5), false);
+  });
+
+  it('6. prevents starting locked levels and returns the unlock requirement', () => {
+    const game = initializeGame();
+    const check2 = canStartLevel(game.state, 2);
+    const check5 = canStartLevel(game.state, 5);
+
+    assert.equal(check2.allowed, false);
+    assert.ok(check2.reason.includes('Level 1'));
+    assert.equal(check5.allowed, false);
+    assert.ok(check5.reason.includes('Level 4'));
+  });
+
+  it('7. completing Level 1 unlocks Level 2 immediately', () => {
+    const game = initializeGame();
+    startLevel1(game.state);
+    game.state.currentRound = 3;
+    game.state.targetSequence = ['C', 'D', 'E', 'F', 'G'];
+    game.state.sequenceProgress = 4;
+    game.state.score = 120;
+    const catcher = game.state.player.catcher;
+
+    spawnLevel1Note(game.state, { pitch: 'G', type: 'normal', x: catcher.x, y: catcher.y });
+    updateLevel1(game.state, 0.016);
+
+    assert.equal(game.state.status, 'level-complete');
+    assert.equal(isLevelUnlocked(game.state, 2), true);
+    assert.equal(canStartLevel(game.state, 2).allowed, true);
+  });
+
+  it('8. completing Level 2 unlocks Level 3', () => {
+    const unlocked = computeUnlockedLevels([1, 2]);
+    assert.deepEqual(unlocked, [1, 2, 3]);
+  });
+
+  it('9. completing Level 3 unlocks Level 4', () => {
+    const unlocked = computeUnlockedLevels([1, 2, 3]);
+    assert.deepEqual(unlocked, [1, 2, 3, 4]);
+  });
+
+  it('10. completing Level 4 unlocks Level 5', () => {
+    const unlocked = computeUnlockedLevels([1, 2, 3, 4]);
+    assert.deepEqual(unlocked, [1, 2, 3, 4, 5]);
+  });
+
+  it('11. selecting a level card updates selectedLevel and preview details cleanly', () => {
+    const game = initializeGame();
+    openLevelSelect(game.state);
+    const preview = selectLevelCard(game.state, 3);
+
+    assert.equal(game.state.selectedLevel, 3);
+    assert.equal(preview.title, 'Echo Forest');
+    assert.equal(preview.unlocked, false);
+  });
+
+  it('12. selecting a level card never starts gameplay automatically', () => {
+    const game = initializeGame();
+    openLevelSelect(game.state);
+    selectLevelCard(game.state, 1);
+
+    assert.equal(game.state.status, 'level-select');
+  });
+
+  it('13. Play check allows starting unlocked levels and rejects locked ones cleanly', () => {
+    const game = initializeGame();
+    openLevelSelect(game.state);
+    assert.equal(canStartLevel(game.state, 1).allowed, true);
+
+    game.state.levelsCompleted = [1, 2];
+    syncUnlockedLevels(game.state);
+    assert.equal(canStartLevel(game.state, 3).allowed, true);
+    assert.equal(canStartLevel(game.state, 4).allowed, false);
+  });
+
+  it('14. integrates Phase 11 difficulty selection inside level selection metadata', () => {
+    const game = initializeGame();
+    setDifficulty(game.state, 'hard');
+    const card = getLevelCardData(game.state, 1);
+
+    assert.equal(card.difficultyLabel, 'HARD');
+    assert.equal(game.state.selectedDifficulty, 'hard');
+  });
+
+  it('15. displays per-level best scores accurately on cards and previews', () => {
+    const game = initializeGame();
+    game.state.highScores.byLevel[2] = 485;
+    game.state.levelsCompleted = [1];
+    syncUnlockedLevels(game.state);
+
+    const card2 = getLevelCardData(game.state, 2);
+    assert.equal(card2.bestScore, 485);
+    assert.equal(card2.unlocked, true);
+  });
+
+  it('16. tracks overall completion status, unlocked count, and overall progress percentage', () => {
+    const game = initializeGame();
+    game.state.levelsCompleted = [1, 2];
+    game.state.unlockedAchievements = ['FIRST_NOTE', 'MELODY_MASTER', 'NEON_CHAMPION'];
+    syncUnlockedLevels(game.state);
+
+    const summary = getProgressSummary(game.state);
+    assert.equal(summary.completedCount, 2);
+    assert.equal(summary.totalLevels, 5);
+    assert.equal(summary.unlockedCount, 3);
+    assert.equal(summary.overallProgressPercent, 40);
+    assert.equal(summary.totalRewardsCount, 3);
+  });
+
+  it('17. saves and restores player progress safely across sessions', () => {
+    const storage = createMockStorage();
+    const game = initializeGame();
+    game.state.levelsCompleted = [1, 2];
+    game.state.highScores.byLevel[1] = 290;
+    game.state.highScores.byLevel[2] = 410;
+    setDifficulty(game.state, 'hard');
+    game.state.unlockedAchievements = ['FIRST_NOTE', 'MELODY_MASTER'];
+    syncUnlockedLevels(game.state);
+
+    saveProgress(game.state, storage);
+
+    const freshGame = initializeGame();
+    const restored = applySavedProgress(freshGame.state, storage);
+
+    assert.equal(restored.version, PROGRESS_SAVE_VERSION);
+    assert.deepEqual(freshGame.state.levelsCompleted, [1, 2]);
+    assert.deepEqual(freshGame.state.unlockedLevels, [1, 2, 3]);
+    assert.equal(freshGame.state.highScores.byLevel[1], 290);
+    assert.equal(freshGame.state.highScores.byLevel[2], 410);
+    assert.equal(freshGame.state.selectedDifficulty, 'hard');
+    assert.ok(freshGame.state.unlockedAchievements.includes('MELODY_MASTER'));
+  });
+
+  it('18. handles missing, unavailable, or corrupted saved progress data safely', () => {
+    const corruptStorage = {
+      getItem: () => '{not valid json',
+      setItem: () => {},
+    };
+    const loaded = loadProgress(corruptStorage);
+    assert.deepEqual(loaded.unlockedLevels, [1]);
+    assert.deepEqual(loaded.levelsCompleted, []);
+
+    const game = initializeGame();
+    applySavedProgress(game.state, corruptStorage);
+    assert.equal(isLevelUnlocked(game.state, 1), true);
+  });
+
+  it('19. back navigation to main menu preserves unlocked progress and records', () => {
+    const game = initializeGame();
+    game.state.levelsCompleted = [1];
+    syncUnlockedLevels(game.state);
+    openLevelSelect(game.state);
+    selectLevelCard(game.state, 2);
+    returnToMenu(game.state);
+
+    assert.equal(game.state.status, 'menu');
+    assert.deepEqual(game.state.levelsCompleted, [1]);
+    assert.deepEqual(game.state.unlockedLevels, [1, 2]);
+  });
+
+  it('20. resetProgress restores initial progression cleanly when explicitly requested', () => {
+    const storage = createMockStorage();
+    const game = initializeGame();
+    game.state.levelsCompleted = [1, 2, 3];
+    syncUnlockedLevels(game.state);
+    saveProgress(game.state, storage);
+
+    resetProgress(game.state, storage);
+    assert.deepEqual(game.state.levelsCompleted, []);
+    assert.deepEqual(game.state.unlockedLevels, [1]);
+    assert.equal(game.state.selectedLevel, 1);
+  });
+
+  it('21. preserves existing Phase 1-15 level start, pause, and retry functionality', () => {
+    const game = initializeGame();
+    startLevel2(game.state);
+    pauseGame(game.state);
+    assert.equal(game.state.status, 'paused');
+    resumeGame(game.state);
+    assert.equal(game.state.status, 'playing');
+    retryLevel2(game.state);
+    assert.equal(game.state.currentLevel, 2);
+  });
+
+  it('22. computeHudSnapshot remains consistent with Level Selection state transitions', () => {
+    const game = initializeGame();
+    openLevelSelect(game.state);
+    const snap = computeHudSnapshot(game.state);
+    assert.equal(snap.top.status, 'level-select');
+    assert.equal(snap.controls.pauseAllowed, false);
   });
 });

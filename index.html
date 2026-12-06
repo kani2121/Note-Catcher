@@ -193,6 +193,15 @@
                 </button>
 
                 <button
+                  id="levelSelectBtn"
+                  type="button"
+                  class="arcade-btn btn-secondary"
+                >
+                  <span class="btn-icon" aria-hidden="true">&#9733;</span>
+                  <span>LEVEL SELECT</span>
+                </button>
+
+                <button
                   id="instructionsBtn"
                   type="button"
                   class="arcade-btn btn-secondary"
@@ -299,6 +308,122 @@
               >
                 &larr; BACK
               </button>
+            </section>
+
+            <!-- Level Selection & Preview Screen -->
+            <section
+              id="levelSelectScreen"
+              class="screen-panel info-card level-select-screen"
+              aria-labelledby="levelSelectHeading"
+              hidden
+            >
+              <div class="level-select-header">
+                <div>
+                  <span class="panel-tag world-tag">FIVE MUSICAL WORLDS</span>
+                  <h2 id="levelSelectHeading" class="panel-title">
+                    Select a Level
+                  </h2>
+                </div>
+                <div class="campaign-progress-box">
+                  <span id="levelProgressSummary" class="campaign-summary-text">
+                    Completed: 0/5 &bull; Unlocked: 1/5 &bull; Rewards: 0/13
+                  </span>
+                  <div class="level-progress-track" aria-label="Overall campaign progress">
+                    <div id="overallCampaignProgressFill" class="level-progress-fill"></div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="level-select-layout">
+                <div
+                  id="levelCardsGrid"
+                  class="level-cards-grid"
+                  role="list"
+                  aria-label="Musical worlds"
+                ></div>
+
+                <aside id="levelPreviewPanel" class="level-preview-panel" aria-live="polite">
+                  <div id="previewArtBox" class="preview-art-box theme-garden">
+                    <span id="previewLevelBadge" class="preview-level-badge">LEVEL 1</span>
+                    <span id="previewStatusBadge" class="preview-status-badge is-unlocked">UNLOCKED</span>
+                  </div>
+
+                  <div class="preview-body">
+                    <h3 id="previewTitle" class="preview-title">Melody Garden</h3>
+                    <p id="previewSubtitle" class="preview-subtitle">Colourful Musical Garden</p>
+                    <p id="previewDescription" class="preview-description">
+                      Catch musical notes in the correct sequence.
+                    </p>
+
+                    <div class="preview-meta-grid">
+                      <div class="preview-stat">
+                        <span class="stat-label">Mechanic</span>
+                        <span id="previewMechanic" class="stat-value">Sequence Catching</span>
+                      </div>
+                      <div class="preview-stat">
+                        <span class="stat-label">Difficulty</span>
+                        <span id="previewDifficulty" class="stat-value">NORMAL</span>
+                      </div>
+                      <div class="preview-stat">
+                        <span class="stat-label">Best Score</span>
+                        <span id="previewBestScore" class="stat-value">0</span>
+                      </div>
+                    </div>
+
+                    <p id="previewUnlockNote" class="preview-unlock-note">
+                      Unlocked from the start
+                    </p>
+
+                    <div
+                      class="difficulty-selector difficulty-selector-compact"
+                      role="group"
+                      aria-label="Level selection difficulty"
+                    >
+                      <button id="lsDiffEasyBtn" type="button" class="difficulty-card is-easy" data-difficulty="easy">
+                        <span class="diff-name">EASY</span>
+                      </button>
+                      <button id="lsDiffNormalBtn" type="button" class="difficulty-card is-normal is-selected" data-difficulty="normal">
+                        <span class="diff-name">NORMAL</span>
+                      </button>
+                      <button id="lsDiffHardBtn" type="button" class="difficulty-card is-hard" data-difficulty="hard">
+                        <span class="diff-name">HARD</span>
+                      </button>
+                    </div>
+
+                    <button id="playSelectedLevelBtn" type="button" class="arcade-btn btn-play">
+                      PLAY LEVEL 1
+                    </button>
+                  </div>
+                </aside>
+              </div>
+
+              <div class="level-select-footer">
+                <button
+                  id="backFromLevelSelectBtn"
+                  type="button"
+                  class="arcade-btn btn-secondary btn-back-compact"
+                >
+                  &larr; MAIN MENU
+                </button>
+                <div class="reset-progress-group">
+                  <button
+                    id="resetProgressBtn"
+                    type="button"
+                    class="arcade-btn btn-secondary btn-back-compact"
+                  >
+                    RESET PROGRESS
+                  </button>
+                  <div id="resetConfirmRow" class="reset-confirm-row" hidden>
+                    <span class="reset-warning-text">Reset unlocked levels?</span>
+                    <button id="confirmResetBtn" type="button" class="arcade-btn btn-play btn-back-compact">
+                      CONFIRM
+                    </button>
+                    <button id="cancelResetBtn" type="button" class="arcade-btn btn-secondary btn-back-compact">
+                      CANCEL
+                    </button>
+                  </div>
+                </div>
+              </div>
             </section>
 
             <!-- Instructions Panel -->
@@ -784,7 +909,7 @@
       </main>
 
       <footer class="game-footer">
-        <span>Phase 15 &ndash; Professional HUD System</span>
+        <span>Phase 16 &ndash; Professional Level Selection System</span>
         <span class="footer-dot" aria-hidden="true">&bull;</span>
         <span>5 Musical Worlds &bull; HTML5 Canvas</span>
       </footer>
