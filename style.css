@@ -1796,3 +1796,26 @@ body {
     grid-template-columns: 1fr;
   }
 }
+
+.btn-compact-toggle.is-reduced-active {
+  border-color: rgba(56, 242, 229, 0.72);
+  color: #a5f3fc;
+}
+
+body.is-reduced-effects *,
+body.is-reduced-effects *::before,
+body.is-reduced-effects *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.08s !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.08s !important;
+  }
+}

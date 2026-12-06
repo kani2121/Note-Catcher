@@ -104,6 +104,23 @@ import {
   submitFinalMemoryNote,
   updateLevel5,
 } from './src/level5.js';
+import {
+  computePlayerAnimation,
+  createEffectsManager,
+  emitComboMilestoneEffect,
+  emitNoteCollectionEffect,
+  emitParticles,
+  emitScorePopupEffect,
+  emitShockwaveRing,
+  getLevelEffectFrame,
+  getNoteAnimationTransform,
+  loadReducedEffectsSetting,
+  setReducedEffects,
+  startLevelTransition,
+  triggerLanePulse,
+  triggerPlayerAnimation,
+  updateEffectsManager,
+} from './src/effects.js';
 
 const BASE_WIDTH = STAGE_WIDTH;
 const BASE_HEIGHT = STAGE_HEIGHT;
@@ -767,8 +784,9 @@ function drawFloatingNotes(ctx, notes) {
  * @param {CanvasRenderingContext2D} ctx
  * @param {object} state
  * @param {number} elapsed
+ * @param {boolean} [reducedEffects=false]
  */
-function drawActiveNotes(ctx, state, elapsed) {
+function drawActiveNotes(ctx, state, elapsed, reducedEffects = false) {
   const activeNotes = state.activeNotes;
   if (!Array.isArray(activeNotes)) {
     return;
@@ -786,7 +804,7 @@ function drawActiveNotes(ctx, state, elapsed) {
   for (const note of activeNotes) {
     const cx = note.x + note.width / 2;
     const cy = note.y + note.height / 2;
-    const pulse = 1 + Math.sin(elapsed * 6 + note.id) * 0.05;
+    const fxTransform = getNoteAnimationTransform(note, elapsed, reducedEffects);
     const isTargetNote =
       (isSequenceStage || isFinalBossMelody) &&
       note.type !== 'red' &&
@@ -794,15 +812,15 @@ function drawActiveNotes(ctx, state, elapsed) {
       note.pitch === nextRequiredPitch;
 
     ctx.save();
-    ctx.translate(cx, cy);
-    ctx.scale(pulse, pulse);
+    ctx.translate(cx + fxTransform.offsetX, cy);
+    ctx.scale(fxTransform.scale, fxTransform.scale);
 
     if (isTargetNote) {
       ctx.save();
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
       ctx.lineWidth = 3;
       ctx.shadowColor = '#ffd166';
-      ctx.shadowBlur = 16;
+      ctx.shadowBlur = Math.max(4, fxTransform.glowBlur);
       ctx.beginPath();
       ctx.arc(0, 0, Math.max(note.width, note.height) * 0.68, 0, Math.PI * 2);
       ctx.stroke();
@@ -811,7 +829,7 @@ function drawActiveNotes(ctx, state, elapsed) {
 
     if (note.type === 'red') {
       ctx.shadowColor = '#ff4d6d';
-      ctx.shadowBlur = 14;
+      ctx.shadowBlur = fxTransform.glowBlur;
       const grad = ctx.createLinearGradient(0, -note.height / 2, 0, note.height / 2);
       grad.addColorStop(0, '#ff758f');
       grad.addColorStop(1, '#be123c');
@@ -835,7 +853,7 @@ function drawActiveNotes(ctx, state, elapsed) {
       ctx.stroke();
     } else if (note.type === 'golden') {
       ctx.shadowColor = '#ffd166';
-      ctx.shadowBlur = 18;
+      ctx.shadowBlur = fxTransform.glowBlur;
       const grad = ctx.createLinearGradient(0, -note.height / 2, 0, note.height / 2);
       grad.addColorStop(0, '#fff3b0');
       grad.addColorStop(0.5, note.color);
@@ -854,7 +872,7 @@ function drawActiveNotes(ctx, state, elapsed) {
       ctx.stroke();
     } else if (note.type === 'bonus') {
       ctx.shadowColor = '#fbbf24';
-      ctx.shadowBlur = 20;
+      ctx.shadowBlur = fxTransform.glowBlur;
       const grad = ctx.createRadialGradient(0, -4, 3, 0, 0, note.width * 0.6);
       grad.addColorStop(0, '#fef9c3');
       grad.addColorStop(0.55, '#fbbf24');
@@ -880,15 +898,16 @@ function drawActiveNotes(ctx, state, elapsed) {
 
       // Orbiting golden sparkles
       ctx.fillStyle = '#fef08a';
-      for (let s = 0; s < 3; s += 1) {
-        const sa = elapsed * 4 + (s * Math.PI * 2) / 3;
+      const sparkleCount = fxTransform.sparklesCount || 0;
+      for (let s = 0; s < sparkleCount; s += 1) {
+        const sa = fxTransform.sparkleAngle + (s * Math.PI * 2) / Math.max(1, sparkleCount);
         ctx.beginPath();
         ctx.arc(Math.cos(sa) * (outerR + 6), Math.sin(sa) * (outerR + 6), 2.5, 0, Math.PI * 2);
         ctx.fill();
       }
     } else if (note.type === 'slow-motion') {
       ctx.shadowColor = '#38bdf8';
-      ctx.shadowBlur = 18;
+      ctx.shadowBlur = fxTransform.glowBlur;
       const grad = ctx.createRadialGradient(0, -4, 3, 0, 0, note.width * 0.52);
       grad.addColorStop(0, '#e0f2fe');
       grad.addColorStop(0.55, '#38bdf8');
@@ -905,11 +924,17 @@ function drawActiveNotes(ctx, state, elapsed) {
       ctx.strokeStyle = 'rgba(186, 230, 253, 0.85)';
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(0, 0, note.width * 0.62, elapsed * 2, elapsed * 2 + Math.PI * 1.45);
+      ctx.arc(
+        0,
+        0,
+        note.width * 0.62,
+        fxTransform.timeRingAngle,
+        fxTransform.timeRingAngle + Math.PI * 1.45
+      );
       ctx.stroke();
     } else if (note.type === 'shield') {
       ctx.shadowColor = '#4ade80';
-      ctx.shadowBlur = 18;
+      ctx.shadowBlur = fxTransform.glowBlur;
       const grad = ctx.createLinearGradient(0, -note.height / 2, 0, note.height / 2);
       grad.addColorStop(0, '#bbf7d0');
       grad.addColorStop(0.5, '#4ade80');
@@ -932,7 +957,7 @@ function drawActiveNotes(ctx, state, elapsed) {
       ctx.stroke();
     } else if (note.type === 'mystery') {
       ctx.shadowColor = '#c084fc';
-      ctx.shadowBlur = 18;
+      ctx.shadowBlur = fxTransform.glowBlur;
       const grad = ctx.createLinearGradient(-note.width / 2, -note.height / 2, note.width / 2, note.height / 2);
       grad.addColorStop(0, '#e879f9');
       grad.addColorStop(0.5, '#a855f7');
@@ -955,11 +980,27 @@ function drawActiveNotes(ctx, state, elapsed) {
       ctx.strokeStyle = 'rgba(240, 171, 252, 0.78)';
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(0, 0, note.width * 0.62, -elapsed * 2.5, -elapsed * 2.5 + Math.PI * 1.3);
+      ctx.arc(
+        0,
+        0,
+        note.width * 0.62,
+        fxTransform.spinAngle,
+        fxTransform.spinAngle + Math.PI * 1.3
+      );
       ctx.stroke();
+
+      if (fxTransform.sparklesCount > 0) {
+        ctx.fillStyle = '#f5d0fe';
+        for (let s = 0; s < fxTransform.sparklesCount; s += 1) {
+          const sa = fxTransform.sparkleAngle + s * Math.PI;
+          ctx.beginPath();
+          ctx.arc(Math.cos(sa) * (note.width * 0.68), Math.sin(sa) * (note.width * 0.68), 2.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
     } else {
       ctx.shadowColor = note.color;
-      ctx.shadowBlur = 12;
+      ctx.shadowBlur = fxTransform.glowBlur;
       const grad = ctx.createLinearGradient(0, -note.height / 2, 0, note.height / 2);
       grad.addColorStop(0, note.color);
       grad.addColorStop(1, note.accentColor || '#6d28d9');
@@ -1014,161 +1055,219 @@ function drawActiveNotes(ctx, state, elapsed) {
 }
 
 /**
- * Creates a fixed-size, reusable particle pool to avoid per-frame allocations.
- *
- * @param {number} size
- * @returns {Array<object>}
- */
-function createParticlePool(size = 36) {
-  return Array.from({ length: size }, () => ({
-    active: false,
-    x: 0,
-    y: 0,
-    vx: 0,
-    vy: 0,
-    life: 0,
-    maxLife: 0.5,
-    color: '#38f2e5',
-    size: 4,
-  }));
-}
-
-/**
- * Emits a burst of particles from the pre-allocated pool.
- *
- * @param {Array<object>} pool
- * @param {number} x
- * @param {number} y
- * @param {string} color
- * @param {number} [count=8]
- */
-function emitParticleBurst(pool, x, y, color, count = 8) {
-  let spawned = 0;
-  for (const p of pool) {
-    if (!p.active) {
-      const angle = (spawned / count) * Math.PI * 2;
-      const speed = 75 + (spawned % 3) * 45;
-      p.active = true;
-      p.x = x;
-      p.y = y;
-      p.vx = Math.cos(angle) * speed;
-      p.vy = Math.sin(angle) * speed;
-      p.life = 0.45;
-      p.maxLife = 0.45;
-      p.color = color;
-      p.size = 3.5 + (spawned % 3);
-      spawned += 1;
-      if (spawned >= count) {
-        break;
-      }
-    }
-  }
-}
-
-/**
- * Updates and draws active particles from the reusable pool.
+ * Draws an individual pooled particle shape ('circle', 'star', or 'spark').
  *
  * @param {CanvasRenderingContext2D} ctx
- * @param {Array<object>} pool
- * @param {number} dt
+ * @param {object} p
  */
-function updateAndDrawParticles(ctx, pool, dt) {
-  ctx.save();
-  for (const p of pool) {
-    if (!p.active) {
-      continue;
+function drawParticleShape(ctx, p) {
+  if (p.shape === 'star') {
+    const outer = p.size * 1.45;
+    const inner = p.size * 0.62;
+    ctx.beginPath();
+    for (let i = 0; i < 8; i += 1) {
+      const a = p.rotation + (i * Math.PI) / 4;
+      const r = i % 2 === 0 ? outer : inner;
+      const px = p.x + Math.cos(a) * r;
+      const py = p.y + Math.sin(a) * r;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
     }
-    p.life -= dt;
-    if (p.life <= 0) {
-      p.active = false;
-      continue;
-    }
-    p.x += p.vx * dt;
-    p.y += p.vy * dt;
+    ctx.closePath();
+    ctx.fill();
+    return;
+  }
 
-    ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+  if (p.shape === 'spark') {
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.rotate(p.rotation);
+    ctx.fillRect(-p.size * 1.4, -1.4, p.size * 2.8, 2.8);
+    ctx.restore();
+    return;
+  }
+
+  ctx.beginPath();
+  ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+/**
+ * Renders active particles from the centralized VFX manager pool.
+ *
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {object} vfx
+ */
+function renderEffectsParticles(ctx, vfx) {
+  if (!vfx?.particles) return;
+  ctx.save();
+  for (const p of vfx.particles) {
+    if (!p.active) continue;
+    ctx.globalAlpha = Math.max(0, Math.min(1, p.life / Math.max(0.05, p.maxLife)));
     ctx.fillStyle = p.color;
     ctx.shadowColor = p.color;
-    ctx.shadowBlur = 10;
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.shadowBlur = vfx.reducedEffects ? 3 : 10;
+    drawParticleShape(ctx, p);
   }
   ctx.restore();
 }
 
 /**
- * Creates a reusable pool of floating score/effect text popups.
- *
- * @param {number} [size=12]
- * @returns {Array<object>}
- */
-function createFloatingTextPool(size = 12) {
-  return Array.from({ length: size }, () => ({
-    active: false,
-    x: 0,
-    y: 0,
-    vy: -42,
-    life: 0,
-    maxLife: 1.0,
-    text: '',
-    color: '#ffd166',
-  }));
-}
-
-/**
- * Emits a floating score or power-up callout from the pool.
- *
- * @param {Array<object>} pool
- * @param {number} x
- * @param {number} y
- * @param {string} text
- * @param {string} [color='#ffd166']
- */
-function emitFloatingText(pool, x, y, text, color = '#ffd166') {
-  if (!text) return;
-  for (const item of pool) {
-    if (!item.active) {
-      item.active = true;
-      item.x = x;
-      item.y = y;
-      item.vy = -46;
-      item.life = 1.05;
-      item.maxLife = 1.05;
-      item.text = text;
-      item.color = color;
-      break;
-    }
-  }
-}
-
-/**
- * Updates and renders floating feedback popups.
+ * Renders expanding shockwave rings from the centralized VFX manager pool.
  *
  * @param {CanvasRenderingContext2D} ctx
- * @param {Array<object>} pool
- * @param {number} dt
+ * @param {object} vfx
  */
-function updateAndDrawFloatingTexts(ctx, pool, dt) {
+function renderShockwaveRings(ctx, vfx) {
+  if (!vfx?.rings) return;
+  ctx.save();
+  for (const r of vfx.rings) {
+    if (!r.active) continue;
+    ctx.globalAlpha = Math.max(0, Math.min(1, r.life / Math.max(0.05, r.maxLife))) * 0.85;
+    ctx.strokeStyle = r.color;
+    ctx.lineWidth = r.lineWidth;
+    ctx.shadowColor = r.color;
+    ctx.shadowBlur = vfx.reducedEffects ? 2 : 12;
+    ctx.beginPath();
+    ctx.arc(r.x, r.y, r.radius, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/**
+ * Renders non-blocking floating score/status popups from the VFX floatingText pool.
+ *
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {object} vfx
+ */
+function renderEffectsFloatingTexts(ctx, vfx) {
+  if (!vfx?.floatingTexts) return;
   ctx.save();
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = '800 17px "Segoe UI", system-ui, sans-serif';
 
-  for (const item of pool) {
+  for (const item of vfx.floatingTexts) {
     if (!item.active) continue;
-    item.life -= dt;
-    if (item.life <= 0) {
-      item.active = false;
-      continue;
-    }
-    item.y += item.vy * dt;
-    ctx.globalAlpha = Math.max(0, Math.min(1, item.life / item.maxLife));
+    const alpha = Math.max(0, Math.min(1, item.life / Math.max(0.05, item.maxLife)));
+    const fontSize = Math.round(17 * (item.scale || 1));
+    ctx.font = `800 ${fontSize}px "Segoe UI", system-ui, sans-serif`;
+    ctx.globalAlpha = alpha;
     ctx.lineWidth = 4;
     ctx.strokeStyle = 'rgba(9, 6, 26, 0.9)';
     ctx.strokeText(item.text, item.x, item.y);
     ctx.fillStyle = item.color;
     ctx.fillText(item.text, item.x, item.y);
+  }
+  ctx.restore();
+}
+
+/**
+ * Renders non-obstructive level-specific ambient/reactive effects per world.
+ *
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {object} vfx
+ * @param {object} state
+ * @param {number} elapsed
+ */
+function drawLevelEffectsOverlay(ctx, vfx, state, elapsed) {
+  const frame = getLevelEffectFrame(vfx, state, elapsed);
+  ctx.save();
+
+  if (frame.theme === 'neon') {
+    const laneCount = LANE_CONFIGS.length || 4;
+    const usableW = BASE_WIDTH - LANE_SIDE_MARGIN * 2;
+    const laneW = usableW / laneCount;
+    for (let i = 0; i < laneCount; i += 1) {
+      const pulse = frame.laneAlphas[i] || 0;
+      if (pulse <= 0.02) continue;
+      const lx = LANE_SIDE_MARGIN + i * laneW;
+      const color = LANE_CONFIGS[i]?.color || '#38f2e5';
+      ctx.globalAlpha = pulse * (vfx?.reducedEffects ? 0.12 : 0.25);
+      ctx.fillStyle = color;
+      ctx.fillRect(lx + 4, 52, laneW - 8, BASE_HEIGHT - 84);
+    }
+  } else if (frame.theme === 'forest') {
+    const fireflyCount = vfx?.reducedEffects ? 5 : 10;
+    for (let i = 0; i < fireflyCount; i += 1) {
+      const fx = ((i * 97 + elapsed * (18 + (i % 3) * 7)) % (BASE_WIDTH - 80)) + 40;
+      const fy = 100 + ((i * 53 + Math.sin(elapsed * 1.8 + i) * 28) % 290);
+      ctx.globalAlpha = frame.fireflyIntensity * (0.45 + 0.35 * Math.sin(elapsed * 3.5 + i));
+      ctx.fillStyle = i % 2 === 0 ? '#fde047' : '#5eead4';
+      ctx.beginPath();
+      ctx.arc(fx, fy, 2.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    if (frame.previewGlow > 0) {
+      ctx.globalAlpha = vfx?.reducedEffects ? 0.08 : 0.16;
+      ctx.strokeStyle = '#67e8f9';
+      ctx.lineWidth = 6;
+      ctx.strokeRect(10, 56, BASE_WIDTH - 20, BASE_HEIGHT - 66);
+    }
+  } else if (frame.theme === 'cosmic' && frame.gravityActive) {
+    ctx.globalAlpha = frame.gravityAlpha;
+    ctx.strokeStyle = '#c084fc';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(
+      GRAVITY_ZONE.xMin ?? 28,
+      110,
+      (GRAVITY_ZONE.xMax ?? BASE_WIDTH - 28) - (GRAVITY_ZONE.xMin ?? 28),
+      BASE_HEIGHT - 160
+    );
+  } else if (frame.theme === 'symphony') {
+    ctx.globalAlpha = frame.spotlightAlpha;
+    for (const sx of [BASE_WIDTH * 0.28, BASE_WIDTH * 0.72]) {
+      const beam = ctx.createLinearGradient(sx, 0, sx, BASE_HEIGHT * 0.88);
+      beam.addColorStop(0, 'rgba(255, 209, 102, 0.55)');
+      beam.addColorStop(1, 'rgba(255, 209, 102, 0)');
+      ctx.fillStyle = beam;
+      ctx.beginPath();
+      ctx.moveTo(sx - 24, 0);
+      ctx.lineTo(sx + 24, 0);
+      ctx.lineTo(sx + 130, BASE_HEIGHT * 0.88);
+      ctx.lineTo(sx - 130, BASE_HEIGHT * 0.88);
+      ctx.closePath();
+      ctx.fill();
+    }
+  } else if (frame.theme === 'garden') {
+    ctx.globalAlpha = frame.ambientGlow;
+    const sunGrad = ctx.createRadialGradient(BASE_WIDTH * 0.5, 40, 20, BASE_WIDTH * 0.5, 40, 320);
+    sunGrad.addColorStop(0, 'rgba(255, 232, 163, 0.7)');
+    sunGrad.addColorStop(1, 'rgba(255, 232, 163, 0)');
+    ctx.fillStyle = sunGrad;
+    ctx.fillRect(0, 0, BASE_WIDTH, 320);
+  }
+
+  ctx.restore();
+}
+
+/**
+ * Draws the non-overlapping stage/level transition fade banner cleanly on top.
+ *
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {object} vfx
+ */
+function drawLevelTransitionOverlay(ctx, vfx) {
+  const tr = vfx?.transition;
+  if (!tr?.active || tr.alpha <= 0) {
+    return;
+  }
+
+  ctx.save();
+  ctx.globalAlpha = Math.max(0, Math.min(1, tr.alpha));
+  ctx.fillStyle = 'rgba(7, 4, 24, 0.52)';
+  ctx.fillRect(0, 0, BASE_WIDTH, BASE_HEIGHT);
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#ffd166';
+  ctx.font = '900 32px "Segoe UI", system-ui, sans-serif';
+  ctx.fillText(tr.title || '', BASE_WIDTH / 2, BASE_HEIGHT * 0.44);
+
+  if (tr.subtitle) {
+    ctx.fillStyle = '#e0e7ff';
+    ctx.font = '700 16px "Segoe UI", system-ui, sans-serif';
+    ctx.fillText(tr.subtitle, BASE_WIDTH / 2, BASE_HEIGHT * 0.52);
   }
   ctx.restore();
 }
@@ -1181,8 +1280,8 @@ function updateAndDrawFloatingTexts(ctx, pool, dt) {
  * @param {object} state
  * @param {number} elapsed
  */
-function drawPowerUpScreenEffects(ctx, state, elapsed) {
-  if (state?.beatPulse > 0.04 && state?.status === 'playing') {
+function drawPowerUpScreenEffects(ctx, state, elapsed, reducedEffects = false) {
+  if (state?.beatPulse > 0.04 && state?.status === 'playing' && !reducedEffects) {
     const beatAlpha = (state.beatPulse * 0.14).toFixed(3);
     ctx.save();
     ctx.strokeStyle = `rgba(56, 242, 229, ${beatAlpha})`;
@@ -1676,7 +1775,7 @@ function drawCosmicObstacles(ctx, obstacles) {
  * @param {object} player
  * @param {number} elapsed
  */
-function drawPlayerAndCatcher(ctx, player, elapsed, state = null) {
+function drawPlayerAndCatcher(ctx, player, elapsed, state = null, vfx = null) {
   if (!player || !player.catcher) {
     return;
   }
@@ -1684,11 +1783,11 @@ function drawPlayerAndCatcher(ctx, player, elapsed, state = null) {
   const isMoving = player.direction !== 'idle';
   const facingSign = player.facing === 'left' ? -1 : 1;
   const stride = isMoving ? Math.sin(player.animTime * 16) : 0;
-  const walkBob = isMoving ? Math.abs(stride) * 4 : Math.sin(elapsed * 3) * 1.8;
-  const tilt =
-    player.direction === 'left' ? -0.055 : player.direction === 'right' ? 0.055 : 0;
+  const anim = computePlayerAnimation(vfx, state, elapsed, 0);
+  const walkBob = anim.bobY;
+  const tilt = anim.tiltRad;
 
-  const centerX = player.x + player.width / 2;
+  const centerX = player.x + player.width / 2 + anim.shakeX;
   const baseBottomY = player.y + player.height;
 
   ctx.save();
@@ -1727,6 +1826,7 @@ function drawPlayerAndCatcher(ctx, player, elapsed, state = null) {
   ctx.save();
   ctx.translate(centerX, baseBottomY - walkBob);
   ctx.rotate(tilt);
+  ctx.scale(anim.scaleX, anim.scaleY);
 
   const leftFootY = -8 + (isMoving ? stride * 3.5 : 0);
   const rightFootY = -8 - (isMoving ? stride * 3.5 : 0);
@@ -1891,6 +1991,26 @@ function drawPlayerAndCatcher(ctx, player, elapsed, state = null) {
     ctx.lineWidth = 4;
     ctx.beginPath();
     ctx.ellipse(centerX, player.y + player.height * 0.42, 56 + expand, 50 + expand, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  if (anim.damageFlash > 0.04) {
+    ctx.save();
+    ctx.globalAlpha = anim.damageFlash * 0.42;
+    ctx.strokeStyle = '#fb7185';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.ellipse(centerX, player.y + player.height * 0.45, 48, 44, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  } else if (anim.catchFlash > 0.08 && !vfx?.reducedEffects) {
+    ctx.save();
+    ctx.globalAlpha = anim.catchFlash * 0.32;
+    ctx.strokeStyle = '#ffd166';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.ellipse(centerX, player.y + player.height * 0.45, 48, 42, 0, 0, Math.PI * 2);
     ctx.stroke();
     ctx.restore();
   }
@@ -2300,6 +2420,19 @@ function syncAudioSettingsUi(state, elements) {
   }
 }
 
+function syncEffectsSettingsUi(vfx, elements) {
+  const reduced = Boolean(vfx?.reducedEffects);
+  if (typeof document !== 'undefined' && document.body) {
+    document.body.classList.toggle('is-reduced-effects', reduced);
+  }
+  for (const btn of [elements.menuReducedFxBtn, elements.pauseReducedFxBtn]) {
+    if (!btn) continue;
+    btn.textContent = reduced ? 'REDUCED FX: ON' : 'REDUCED FX: OFF';
+    btn.setAttribute('aria-pressed', String(reduced));
+    btn.classList.toggle('is-reduced-active', reduced);
+  }
+}
+
 /**
  * Synchronizes visible screens, sound toggle text, world selector, and HUD values.
  *
@@ -2679,8 +2812,7 @@ function bootstrap() {
   };
 
   const floatingNotes = createFloatingNotes(18);
-  const particlePool = createParticlePool(36);
-  const floatingTextPool = createFloatingTextPool(12);
+  const vfx = createEffectsManager({ reducedEffects: loadReducedEffectsSetting() });
   let selectedWorld = 1;
   let spawnTimer = 0;
   let lastLevel2Lane = null;
@@ -2750,6 +2882,7 @@ function bootstrap() {
     menuMusicVolValue: document.getElementById('menuMusicVolValue'),
     menuSfxVolSlider: document.getElementById('menuSfxVolSlider'),
     menuSfxVolValue: document.getElementById('menuSfxVolValue'),
+    menuReducedFxBtn: document.getElementById('menuReducedFxBtn'),
     backFromAudioBtn: document.getElementById('backFromAudioBtn'),
     pauseMusicToggleBtn: document.getElementById('pauseMusicToggleBtn'),
     pauseSfxToggleBtn: document.getElementById('pauseSfxToggleBtn'),
@@ -2757,6 +2890,7 @@ function bootstrap() {
     pauseMusicVolValue: document.getElementById('pauseMusicVolValue'),
     pauseSfxVolSlider: document.getElementById('pauseSfxVolSlider'),
     pauseSfxVolValue: document.getElementById('pauseSfxVolValue'),
+    pauseReducedFxBtn: document.getElementById('pauseReducedFxBtn'),
     beatIndicatorPill: document.getElementById('beatIndicatorPill'),
     powerUpBar: document.getElementById('powerUpBar'),
     slowMoPill: document.getElementById('slowMoPill'),
@@ -2913,16 +3047,20 @@ function bootstrap() {
     const py = (game.state.player?.y ?? 300) - 24;
 
     if (nextHealth < prevHealth) {
-      emitFloatingText(floatingTextPool, px, py, '-1 \u2665', '#fb7185');
+      emitScorePopupEffect(vfx, px, py, '-1 \u2665', '#fb7185', 1.1);
+      emitParticles(vfx, px, py + 12, '#fb7185', { count: 8, shape: 'spark', speed: 80 });
+      triggerPlayerAnimation(vfx, 'damage');
       if (game.state.lowHealthWarning && !prevLowHealth) {
         playSoundEffect('low-health', game.state);
-        emitFloatingText(floatingTextPool, px, py - 22, 'LOW HEALTH!', '#fda4af');
+        emitScorePopupEffect(vfx, px, py - 24, 'LOW HEALTH!', '#fda4af', 1.15);
       } else if (game.state.status !== 'level-failed') {
         playSoundEffect('health-lost', game.state);
       }
     } else if (nextHealth > prevHealth) {
       playSoundEffect('health-restore', game.state);
-      emitFloatingText(floatingTextPool, px, py, '+1 \u2665 RESTORED!', '#4ade80');
+      emitScorePopupEffect(vfx, px, py, '+1 \u2665 RESTORED!', '#4ade80', 1.1);
+      emitShockwaveRing(vfx, px, py + 12, '#4ade80', 64);
+      triggerPlayerAnimation(vfx, 'shield');
     }
   };
 
@@ -2954,12 +3092,15 @@ function bootstrap() {
       const res = submitFinalMemoryNote(game.state, pitch);
       if (res.matched) {
         playSoundEffect(res.stageCompleted ? 'round-complete' : 'catch', game.state, { pitch });
-        emitParticleBurst(particlePool, BASE_WIDTH / 2, 295, '#ffd166', 10);
+        emitParticles(vfx, BASE_WIDTH / 2, 295, '#ffd166', { count: 10, shape: 'star' });
+        triggerPlayerAnimation(vfx, 'catch');
       } else if (game.state.status === 'level-failed') {
         stopAllAudio(game.state);
         playSoundEffect('fail', game.state);
+        triggerPlayerAnimation(vfx, 'damage');
       } else if (game.state.memoryInputActive) {
         playSoundEffect('wrong', game.state);
+        triggerPlayerAnimation(vfx, 'mistake');
       }
     } else {
       const prevRound = game.state.memoryRound;
@@ -2971,19 +3112,25 @@ function bootstrap() {
       if (game.state.status === 'level-complete' && prevStatus !== 'level-complete') {
         stopBackgroundMusic(game.state);
         playSoundEffect('level-complete', game.state);
+        triggerPlayerAnimation(vfx, 'celebrate');
+        emitShockwaveRing(vfx, BASE_WIDTH / 2, 240, '#ffd166', 90);
         if (game.state.finalPerformance?.isNewHighScore) {
           playSoundEffect('high-score', game.state, { bypassCooldown: true });
         }
       } else if (game.state.status === 'level-failed' && prevStatus !== 'level-failed') {
         stopBackgroundMusic(game.state);
         playSoundEffect('fail', game.state);
+        triggerPlayerAnimation(vfx, 'damage');
       } else if (game.state.memoryRound > prevRound) {
         playSoundEffect('round-complete', game.state);
+        emitShockwaveRing(vfx, BASE_WIDTH / 2, 240, '#5eead4', 76);
       } else if (game.state.correctSelections > prevCorrect) {
         playSoundEffect('catch', game.state, { pitch });
-        emitParticleBurst(particlePool, BASE_WIDTH / 2, 295, PITCH_STYLES[pitch]?.color || '#38f2e5', 8);
+        emitParticles(vfx, BASE_WIDTH / 2, 295, PITCH_STYLES[pitch]?.color || '#38f2e5', { count: 8 });
+        triggerPlayerAnimation(vfx, 'catch');
       } else if (game.state.incorrectSelections > prevIncorrect) {
         playSoundEffect('wrong', game.state);
+        triggerPlayerAnimation(vfx, 'mistake');
       }
     }
     emitHealthFeedback(prevHealth, prevLowHealth);
@@ -3004,6 +3151,7 @@ function bootstrap() {
 
     ensureBrowserAudioReady();
     clearInputs();
+    vfx.clearAll();
     spawnTimer = 0;
     lastLevel2Lane = null;
     stopCosmicAmbient();
@@ -3012,23 +3160,28 @@ function bootstrap() {
     if (selectedWorld === 5) {
       initLevel5(game.state);
       playSoundEffect('final-intro', game.state);
+      startLevelTransition(vfx, 'LEVEL 5', 'The Final Symphony');
     } else if (selectedWorld === 4) {
       startLevel4(game.state);
       lastLevel4Path = 0;
       spawnLevel4Note(game.state, { pathIndex: 0 });
       playBackgroundMusic(4, game.state);
       startCosmicAmbient(game.state.soundEnabled);
+      startLevelTransition(vfx, 'LEVEL 4', 'Cosmic Rhythm');
     } else if (selectedWorld === 3) {
       startLevel3(game.state);
       playBackgroundMusic(3, game.state);
+      startLevelTransition(vfx, 'LEVEL 3', 'Echo Forest');
     } else if (selectedWorld === 2) {
       startLevel2(game.state);
       lastLevel2Lane = spawnLevel2Wave(game.state, lastLevel2Lane);
       playBackgroundMusic(2, game.state);
+      startLevelTransition(vfx, 'LEVEL 2', 'Neon Beat City');
     } else {
       startGame(game.state);
       spawnLevel1Note(game.state);
       playBackgroundMusic(1, game.state);
+      startLevelTransition(vfx, 'LEVEL 1', 'Melody Garden');
     }
 
     renderUI(game.state, elements, selectedWorld);
@@ -3037,6 +3190,7 @@ function bootstrap() {
   const restartCurrentLevel = () => {
     ensureBrowserAudioReady();
     clearInputs();
+    vfx.clearAll();
     spawnTimer = 0;
     lastLevel2Lane = null;
     stopCosmicAmbient();
@@ -3047,23 +3201,28 @@ function bootstrap() {
       retryLevel5(game.state);
       spawnFinalStageNote(game.state);
       playBackgroundMusic(5, game.state);
+      startLevelTransition(vfx, 'LEVEL 5', 'The Final Symphony');
     } else if (game.state.currentLevel === 4) {
       retryLevel4(game.state);
       lastLevel4Path = 0;
       spawnLevel4Note(game.state, { pathIndex: 0 });
       playBackgroundMusic(4, game.state);
       startCosmicAmbient(game.state.soundEnabled);
+      startLevelTransition(vfx, 'LEVEL 4', 'Cosmic Rhythm');
     } else if (game.state.currentLevel === 3) {
       retryLevel3(game.state);
       playBackgroundMusic(3, game.state);
+      startLevelTransition(vfx, 'LEVEL 3', 'Echo Forest');
     } else if (game.state.currentLevel === 2) {
       retryLevel2(game.state);
       lastLevel2Lane = spawnLevel2Wave(game.state, lastLevel2Lane);
       playBackgroundMusic(2, game.state);
+      startLevelTransition(vfx, 'LEVEL 2', 'Neon Beat City');
     } else {
       retryLevel1(game.state);
       spawnLevel1Note(game.state);
       playBackgroundMusic(1, game.state);
+      startLevelTransition(vfx, 'LEVEL 1', 'Melody Garden');
     }
 
     hudPresenter.resetCache();
@@ -3072,6 +3231,7 @@ function bootstrap() {
 
   const handleReturnToMenu = () => {
     clearInputs();
+    vfx.clearAll();
     spawnTimer = 0;
     lastLevel2Lane = null;
     stopAllAudio(game.state);
@@ -3090,6 +3250,7 @@ function bootstrap() {
     renderUI(game.state, elements, selectedWorld);
   });
   renderUI(game.state, elements, selectedWorld);
+  syncEffectsSettingsUi(vfx, elements);
 
   const selectMenuWorld = (lvl) => {
     ensureBrowserAudioReady();
@@ -3165,38 +3326,31 @@ function bootstrap() {
   const emitCaughtNoteFeedback = (events) => {
     if (events.caughtType && events.caughtPos) {
       playSoundEffect(events.caughtType, game.state.soundEnabled);
-      emitParticleBurst(
-        particlePool,
+      const popupLabel =
+        events.caughtType === 'bonus'
+          ? '+50 BONUS!'
+          : events.caughtType === 'slow-motion'
+            ? 'SLOW-MO 5s!'
+            : events.caughtType === 'shield'
+              ? 'SHIELD ON!'
+              : events.caughtType === 'mystery'
+                ? game.state.lastPowerUpMessage || 'MYSTERY!'
+                : '';
+      emitNoteCollectionEffect(
+        vfx,
+        { type: events.caughtType, color: events.caughtPos.color },
         events.caughtPos.x,
         events.caughtPos.y,
-        events.caughtPos.color,
-        10
+        popupLabel
       );
-      if (events.caughtType === 'bonus') {
-        emitFloatingText(floatingTextPool, events.caughtPos.x, events.caughtPos.y - 12, '+50 BONUS!', '#fbbf24');
-      } else if (events.caughtType === 'slow-motion') {
-        emitFloatingText(floatingTextPool, events.caughtPos.x, events.caughtPos.y - 12, 'SLOW-MO 5s!', '#38bdf8');
-      } else if (events.caughtType === 'shield') {
-        emitFloatingText(floatingTextPool, events.caughtPos.x, events.caughtPos.y - 12, 'SHIELD ON!', '#4ade80');
-      } else if (events.caughtType === 'mystery') {
-        emitFloatingText(
-          floatingTextPool,
-          events.caughtPos.x,
-          events.caughtPos.y - 12,
-          game.state.lastPowerUpMessage || 'MYSTERY!',
-          '#e879f9'
-        );
-      }
     }
     if (events.shieldBlocked) {
       playSoundEffect('shield-block', game.state.soundEnabled);
-      emitFloatingText(
-        floatingTextPool,
-        game.state.player.x + game.state.player.width / 2,
-        game.state.player.y - 10,
-        'SHIELD BLOCKED!',
-        '#4ade80'
-      );
+      const px = game.state.player.x + game.state.player.width / 2;
+      const py = game.state.player.y - 10;
+      emitShockwaveRing(vfx, px, py + 12, '#4ade80', 68);
+      emitScorePopupEffect(vfx, px, py, 'SHIELD BLOCKED!', '#4ade80', 1.1);
+      triggerPlayerAnimation(vfx, 'shield');
     }
   };
 
@@ -3249,14 +3403,25 @@ function bootstrap() {
   elements.menuSfxVolSlider?.addEventListener('input', (e) => handleSfxVolInput(e.target.value));
   elements.pauseSfxVolSlider?.addEventListener('input', (e) => handleSfxVolInput(e.target.value));
 
+  const handleToggleReducedFx = () => {
+    setReducedEffects(vfx, !vfx.reducedEffects);
+    syncEffectsSettingsUi(vfx, elements);
+    playSoundEffect('button', game.state);
+  };
+
+  elements.menuReducedFxBtn?.addEventListener('click', handleToggleReducedFx);
+  elements.pauseReducedFxBtn?.addEventListener('click', handleToggleReducedFx);
+
   elements.startPerformanceBtn?.addEventListener('click', () => {
     ensureBrowserAudioReady();
     clearInputs();
+    vfx.clearAll();
     spawnTimer = 0;
     startFinalPerformance(game.state);
     spawnFinalStageNote(game.state);
     playSoundEffect('game-start', game.state);
     playBackgroundMusic(5, game.state);
+    startLevelTransition(vfx, 'FINAL STAGE 1', 'The Grand Finale Begins');
     renderUI(game.state, elements, selectedWorld);
   });
 
@@ -3303,6 +3468,7 @@ function bootstrap() {
   elements.nextLevelBtn?.addEventListener('click', () => {
     ensureBrowserAudioReady();
     clearInputs();
+    vfx.clearAll();
     spawnTimer = 0;
     lastLevel2Lane = null;
     stopCosmicAmbient();
@@ -3312,18 +3478,22 @@ function bootstrap() {
       selectedWorld = 2;
       lastLevel2Lane = spawnLevel2Wave(game.state, lastLevel2Lane);
       playBackgroundMusic(2, game.state);
+      startLevelTransition(vfx, 'LEVEL 2', 'Neon Beat City');
     } else if (game.state.status === 'playing' && game.state.currentLevel === 3) {
       selectedWorld = 3;
       playBackgroundMusic(3, game.state);
+      startLevelTransition(vfx, 'LEVEL 3', 'Echo Forest');
     } else if (game.state.status === 'playing' && game.state.currentLevel === 4) {
       selectedWorld = 4;
       lastLevel4Path = 0;
       spawnLevel4Note(game.state, { pathIndex: 0 });
       playBackgroundMusic(4, game.state);
       startCosmicAmbient(game.state.soundEnabled);
+      startLevelTransition(vfx, 'LEVEL 4', 'Cosmic Rhythm');
     } else if (game.state.status === 'final-intro' && game.state.currentLevel === 5) {
       selectedWorld = 5;
       playSoundEffect('final-intro', game.state);
+      startLevelTransition(vfx, 'LEVEL 5', 'The Final Symphony');
     }
     renderUI(game.state, elements, selectedWorld);
   });
@@ -3408,6 +3578,7 @@ function bootstrap() {
     ) {
       if (dir === 'left' || dir === 'right') {
         switchLane(game.state, dir === 'left' ? -1 : 1);
+        triggerLanePulse(vfx, game.state.playerLane ?? 0);
         if (game.state.currentLevel === 5) {
           playSoundEffect('lane-switch', game.state.soundEnabled);
         }
@@ -3450,6 +3621,7 @@ function bootstrap() {
           (game.state.currentLevel === 5 && game.state.finalStage === 2))
       ) {
         switchLane(game.state, -1);
+        triggerLanePulse(vfx, game.state.playerLane ?? 0);
         syncHudValues(game.state, elements);
       }
     }
@@ -3467,6 +3639,7 @@ function bootstrap() {
           (game.state.currentLevel === 5 && game.state.finalStage === 2))
       ) {
         switchLane(game.state, 1);
+        triggerLanePulse(vfx, game.state.playerLane ?? 0);
         syncHudValues(game.state, elements);
       }
     }
@@ -3558,6 +3731,7 @@ function bootstrap() {
         }
         if (events.obstacleHit) {
           playSoundEffect('obstacle', game.state);
+          triggerPlayerAnimation(vfx, 'damage');
         }
         if (events.gravityWarningStarted) {
           playSoundEffect('gravity-warning', game.state);
@@ -3565,16 +3739,23 @@ function bootstrap() {
         if (events.stageCompleted || game.state.finalStage !== previousStage) {
           spawnTimer = 0;
           playSoundEffect('round-complete', game.state);
-          emitParticleBurst(particlePool, BASE_WIDTH / 2, 240, '#ffd166', 16);
+          emitParticles(vfx, BASE_WIDTH / 2, 240, '#ffd166', { count: 16, shape: 'star' });
+          emitShockwaveRing(vfx, BASE_WIDTH / 2, 240, '#ffd166', 86);
+          if (!events.victory && game.state.finalStage <= 5) {
+            startLevelTransition(vfx, `FINAL STAGE ${game.state.finalStage}`, getFinalStageConfig(game.state.finalStage).title || '');
+          }
         }
         if (events.victory) {
           stopAllAudio(game.state);
           playSoundEffect('victory', game.state);
-          emitParticleBurst(particlePool, BASE_WIDTH / 2, 200, '#ffd166', 24);
+          triggerPlayerAnimation(vfx, 'celebrate');
+          emitParticles(vfx, BASE_WIDTH / 2, 200, '#ffd166', { count: 24, shape: 'star', speed: 120 });
+          emitShockwaveRing(vfx, BASE_WIDTH / 2, 200, '#ffd166', 110);
         }
         if (events.failed) {
           stopAllAudio(game.state);
           playSoundEffect('fail', game.state);
+          triggerPlayerAnimation(vfx, 'damage');
         }
       } else if (game.state.currentLevel === 4) {
         const roundConfig = getLevel4RoundConfig(game.state.currentRound);
@@ -3590,12 +3771,13 @@ function bootstrap() {
         emitCaughtNoteFeedback(events);
         if (events.obstacleHit) {
           playSoundEffect('obstacle', game.state);
-          emitParticleBurst(
-            particlePool,
+          triggerPlayerAnimation(vfx, 'damage');
+          emitParticles(
+            vfx,
             game.state.player.x + game.state.player.width / 2,
             game.state.player.y + game.state.player.height / 2,
             '#ff4d6d',
-            12
+            { count: 12, shape: 'spark', speed: 95 }
           );
         }
         if (events.gravityWarningStarted) {
@@ -3603,15 +3785,19 @@ function bootstrap() {
         }
         if (events.roundCompleted && !events.levelCompleted) {
           playSoundEffect('round-complete', game.state);
+          emitShockwaveRing(vfx, BASE_WIDTH / 2, 220, '#c084fc', 76);
         }
         if (events.levelCompleted) {
           stopAllAudio(game.state);
           playSoundEffect('level-complete', game.state);
-          emitParticleBurst(particlePool, BASE_WIDTH / 2, BASE_HEIGHT / 2, '#ffd166', 20);
+          triggerPlayerAnimation(vfx, 'celebrate');
+          emitParticles(vfx, BASE_WIDTH / 2, BASE_HEIGHT / 2, '#ffd166', { count: 20, shape: 'star' });
+          emitShockwaveRing(vfx, BASE_WIDTH / 2, BASE_HEIGHT / 2, '#ffd166', 96);
         }
         if (events.levelFailed) {
           stopAllAudio(game.state);
           playSoundEffect('fail', game.state);
+          triggerPlayerAnimation(vfx, 'damage');
         }
       } else if (game.state.currentLevel === 3) {
         updateLevel3(game.state, dt);
@@ -3650,23 +3836,34 @@ function bootstrap() {
       }
 
       if (game.state.currentLevel === 1 || game.state.currentLevel === 2) {
+        const px = (game.state.player?.x ?? BASE_WIDTH / 2) + (game.state.player?.width ?? 0) / 2;
+        const py = (game.state.player?.y ?? 300) + 10;
         if (game.state.status === 'level-complete' && previousStatus !== 'level-complete') {
           stopAllAudio(game.state);
           playSoundEffect('level-complete', game.state);
+          triggerPlayerAnimation(vfx, 'celebrate');
+          emitParticles(vfx, BASE_WIDTH / 2, BASE_HEIGHT / 2, '#ffd166', { count: 18, shape: 'star' });
+          emitShockwaveRing(vfx, BASE_WIDTH / 2, BASE_HEIGHT / 2, '#ffd166', 92);
         } else if (game.state.status === 'level-failed' && previousStatus !== 'level-failed') {
           stopAllAudio(game.state);
           playSoundEffect('fail', game.state);
+          triggerPlayerAnimation(vfx, 'damage');
         } else if (game.state.currentRound > prevRound) {
           playSoundEffect('round-complete', game.state);
+          emitShockwaveRing(vfx, BASE_WIDTH / 2, 220, '#38f2e5', 74);
         } else if (game.state.incorrectCatches > prevIncorrect) {
           playSoundEffect('wrong', game.state);
+          triggerPlayerAnimation(vfx, 'mistake');
         } else if (game.state.correctCatches > prevCorrect && game.state.lastPowerUpTimer <= prevPowerTimer) {
           playSoundEffect('catch', game.state);
+          emitParticles(vfx, px, py, '#38f2e5', { count: 7, shape: 'circle' });
+          triggerPlayerAnimation(vfx, 'catch');
         }
       }
 
       if (game.state.missedNotes > prevMissed) {
         playSoundEffect('missed', game.state);
+        triggerPlayerAnimation(vfx, 'mistake');
       }
 
       const powerMsg = game.state.recentPowerUpMessage || game.state.lastPowerUpMessage || '';
@@ -3689,15 +3886,27 @@ function bootstrap() {
                 ? 'mystery'
                 : 'bonus';
         playSoundEffect(soundName, game.state);
-        emitFloatingText(floatingTextPool, px, py, msg, '#ffd166');
-        emitParticleBurst(particlePool, px, game.state.player.y + 10, '#ffd166', 10);
+        const noteKind = msg.includes('Slow-Mo')
+          ? 'slow-motion'
+          : msg.includes('Shield')
+            ? 'shield'
+            : msg.includes('Mystery')
+              ? 'mystery'
+              : 'bonus';
+        if (msg.includes('Blocked')) {
+          emitScorePopupEffect(vfx, px, py, msg, '#4ade80', 1.1);
+          emitShockwaveRing(vfx, px, py + 12, '#4ade80', 68);
+          triggerPlayerAnimation(vfx, 'shield');
+        } else {
+          emitNoteCollectionEffect(vfx, { type: noteKind, color: '#ffd166' }, px, game.state.player.y + 10, msg);
+        }
       }
 
       if ((game.state.comboMultiplier || 1) > prevMultiplier && game.state.currentCombo >= 5) {
         const px = game.state.player.x + game.state.player.width / 2;
         const py = game.state.player.y - 26;
         playSoundEffect('combo-milestone', game.state);
-        emitFloatingText(floatingTextPool, px, py, `COMBO x${game.state.comboMultiplier}!`, '#ffd166');
+        emitComboMilestoneEffect(vfx, px, py, game.state.comboMultiplier);
       }
 
       emitHealthFeedback(prevHealth, prevLowHealth);
@@ -3713,6 +3922,8 @@ function bootstrap() {
         syncHudValues(game.state, elements);
       }
 
+      updateEffectsManager(vfx, game.state, elapsed, dt);
+      drawLevelEffectsOverlay(ctx, vfx, game.state, elapsed);
       if (
         game.state.currentLevel === 4 ||
         (game.state.currentLevel === 5 && game.state.finalStage === 4)
@@ -3723,12 +3934,14 @@ function bootstrap() {
         game.state.currentLevel !== 3 &&
         !(game.state.currentLevel === 5 && game.state.finalStage === 3)
       ) {
-        drawActiveNotes(ctx, game.state, elapsed);
+        drawActiveNotes(ctx, game.state, elapsed, vfx.reducedEffects);
       }
-      drawPlayerAndCatcher(ctx, game.state.player, elapsed, game.state);
-      updateAndDrawParticles(ctx, particlePool, dt);
-      updateAndDrawFloatingTexts(ctx, floatingTextPool, dt);
-      drawPowerUpScreenEffects(ctx, game.state, elapsed);
+      drawPlayerAndCatcher(ctx, game.state.player, elapsed, game.state, vfx);
+      renderShockwaveRings(ctx, vfx);
+      renderEffectsParticles(ctx, vfx);
+      renderEffectsFloatingTexts(ctx, vfx);
+      drawPowerUpScreenEffects(ctx, game.state, elapsed, vfx.reducedEffects);
+      drawLevelTransitionOverlay(ctx, vfx);
     } else if (
       game.state.status === 'paused' ||
       game.state.status === 'level-complete' ||
@@ -3736,20 +3949,29 @@ function bootstrap() {
     ) {
       if (game.state.status === 'level-complete' && game.state.currentLevel === 5) {
         fireworkTimer += dt;
-        if (fireworkTimer >= 0.45) {
+        const fireworkGap = vfx.reducedEffects ? 0.85 : 0.45;
+        if (fireworkTimer >= fireworkGap) {
           fireworkTimer = 0;
           const fx = 180 + ((elapsed * 210) % (BASE_WIDTH - 360));
           const fy = 110 + ((elapsed * 95) % 140);
-          emitParticleBurst(particlePool, fx, fy, '#ffd166', 14);
+          emitParticles(vfx, fx, fy, '#ffd166', { count: 14, shape: 'star', speed: 110 });
+          emitShockwaveRing(vfx, fx, fy, '#ffd166', 66);
         }
       }
+      updateEffectsManager(vfx, game.state, elapsed, dt);
+      drawLevelEffectsOverlay(ctx, vfx, game.state, elapsed);
       if (game.state.currentLevel === 4) {
         drawCosmicObstacles(ctx, game.state.movingObstacles);
-        drawActiveNotes(ctx, game.state, elapsed);
+        drawActiveNotes(ctx, game.state, elapsed, vfx.reducedEffects);
       }
-      drawPlayerAndCatcher(ctx, game.state.player, elapsed, game.state);
-      updateAndDrawParticles(ctx, particlePool, dt);
-      updateAndDrawFloatingTexts(ctx, floatingTextPool, dt);
+      drawPlayerAndCatcher(ctx, game.state.player, elapsed, game.state, vfx);
+      renderShockwaveRings(ctx, vfx);
+      renderEffectsParticles(ctx, vfx);
+      renderEffectsFloatingTexts(ctx, vfx);
+      drawLevelTransitionOverlay(ctx, vfx);
+    } else {
+      updateEffectsManager(vfx, game.state, elapsed, dt);
+      drawLevelTransitionOverlay(ctx, vfx);
     }
 
     window.requestAnimationFrame(animate);

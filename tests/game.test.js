@@ -211,6 +211,23 @@ import {
   selectLevelCard,
   syncUnlockedLevels,
 } from '../src/levels.js';
+import {
+  MAX_PARTICLE_POOL_SIZE,
+  computePlayerAnimation,
+  createEffectsManager,
+  emitComboMilestoneEffect,
+  emitNoteCollectionEffect,
+  emitParticles,
+  emitScorePopupEffect,
+  getLevelEffectFrame,
+  getNoteAnimationTransform,
+  loadReducedEffectsSetting,
+  setReducedEffects,
+  startLevelTransition,
+  triggerLanePulse,
+  triggerPlayerAnimation,
+  updateEffectsManager,
+} from '../src/effects.js';
 
 describe('NOTE CATCHER - Phase 1 Foundation', () => {
   describe('createInitialState()', () => {
@@ -4438,5 +4455,249 @@ describe('NOTE CATCHER - Phase 16 Professional Level Selection System', () => {
     const snap = computeHudSnapshot(game.state);
     assert.equal(snap.top.status, 'level-select');
     assert.equal(snap.controls.pauseAllowed, false);
+  });
+});
+
+describe('NOTE CATCHER - Phase 17 Advanced Animations and Visual Effects', () => {
+  it('1. animation and VFX manager initializes cleanly with pre-allocated pools', () => {
+    const vfx = createEffectsManager();
+    assert.equal(vfx.particles.length, MAX_PARTICLE_POOL_SIZE);
+    assert.equal(vfx.getActiveParticleCount(), 0);
+    assert.equal(vfx.playerAnim.mode, 'idle');
+    assert.equal(vfx.reducedEffects, false);
+  });
+
+  it('2. computes smooth player idle breathing animation when stationary', () => {
+    const vfx = createEffectsManager();
+    const game = initializeGame();
+    startLevel1(game.state);
+    game.state.player.direction = 'idle';
+
+    const frameA = computePlayerAnimation(vfx, game.state, 0.25, 0.016);
+    const frameB = computePlayerAnimation(vfx, game.state, 0.85, 0.016);
+    assert.equal(frameA.mode, 'idle');
+    assert.notEqual(frameA.bobY, frameB.bobY);
+  });
+
+  it('3. computes player movement stride and directional tilt during motion', () => {
+    const vfx = createEffectsManager();
+    const game = initializeGame();
+    startLevel1(game.state);
+    game.state.player.direction = 'right';
+    game.state.player.animTime = 0.2;
+
+    const frame = computePlayerAnimation(vfx, game.state, 0.5, 0.016);
+    assert.equal(frame.mode, 'move');
+    assert.ok(frame.tiltRad > 0);
+  });
+
+  it('4. triggers squash-and-stretch catch animation and recovers smoothly', () => {
+    const vfx = createEffectsManager();
+    const game = initializeGame();
+    startLevel1(game.state);
+
+    triggerPlayerAnimation(vfx, 'catch');
+    assert.ok(vfx.playerAnim.catchFlash > 0);
+
+    const frame = computePlayerAnimation(vfx, game.state, 0.1, 0.016);
+    assert.ok(frame.scaleX > 1 || frame.scaleY < 1);
+
+    updateEffectsManager(vfx, game.state, 1.0, 1.0);
+    assert.equal(vfx.playerAnim.catchFlash, 0);
+  });
+
+  it('5. triggers Normal note collection particles and floating +10 score popup', () => {
+    const vfx = createEffectsManager();
+    emitNoteCollectionEffect(vfx, { type: 'normal', color: '#38f2e5' }, 200, 300, '+10');
+
+    assert.ok(vfx.getActiveParticleCount() > 0);
+    assert.ok(vfx.floatingTexts.some((t) => t.active && t.text === '+10'));
+  });
+
+  it('6. triggers Bonus note sparkle animation and star burst particles', () => {
+    const vfx = createEffectsManager();
+    const noteAnim = getNoteAnimationTransform({ id: 1, type: 'bonus' }, 0.5, false);
+    assert.ok(noteAnim.sparklesCount >= 3);
+
+    emitNoteCollectionEffect(vfx, { type: 'bonus', color: '#ffd166' }, 300, 260, '+50 BONUS!');
+    assert.ok(vfx.particles.some((p) => p.active && p.shape === 'star'));
+  });
+
+  it('7. computes Slow-Motion note rotation wave and slow-motion visual state', () => {
+    const vfx = createEffectsManager();
+    const t1 = getNoteAnimationTransform({ id: 2, type: 'slow-motion' }, 0.2, false);
+    const t2 = getNoteAnimationTransform({ id: 2, type: 'slow-motion' }, 1.2, false);
+
+    assert.notEqual(t1.timeRingAngle, t2.timeRingAngle);
+    emitNoteCollectionEffect(vfx, { type: 'slow-motion', color: '#38bdf8' }, 150, 240, 'SLOW-MO!');
+    assert.ok(vfx.rings.some((r) => r.active));
+  });
+
+  it('8. triggers Shield note protective ring and shield-consumed flash cleanly', () => {
+    const vfx = createEffectsManager();
+    triggerPlayerAnimation(vfx, 'shield');
+    assert.ok(vfx.playerAnim.shieldPulse > 0);
+
+    emitNoteCollectionEffect(vfx, { type: 'shield', color: '#34d399' }, 220, 250, 'SHIELD ON!');
+    assert.ok(vfx.getActiveParticleCount() > 0);
+  });
+
+  it('9. triggers Mystery note spinning halo and distinctive reward reveal burst', () => {
+    const vfx = createEffectsManager();
+    const anim = getNoteAnimationTransform({ id: 3, type: 'mystery' }, 0.6, false);
+    assert.notEqual(anim.spinAngle, 0);
+
+    emitNoteCollectionEffect(vfx, { type: 'mystery', color: '#c084fc' }, 240, 280, '+30 MYSTERY!');
+    assert.ok(vfx.particles.some((p) => p.active && p.color === '#e879f9'));
+  });
+
+  it('10. creates particles smoothly inside the reusable object pool', () => {
+    const vfx = createEffectsManager();
+    const count = emitParticles(vfx, 100, 120, '#ffd166', { count: 6 });
+    const active = vfx.getActiveParticleCount();
+    assert.equal(count, 6);
+    assert.equal(active, 6);
+  });
+
+  it('11. automatically removes expired particles as elapsed time advances', () => {
+    const vfx = createEffectsManager();
+    const game = initializeGame();
+    emitNoteCollectionEffect(vfx, { type: 'normal', color: '#38f2e5' }, 100, 100, '+10');
+    assert.ok(vfx.getActiveParticleCount() > 0);
+
+    for (let i = 0; i < 30; i += 1) {
+      updateEffectsManager(vfx, game.state, i * 0.1, 0.1);
+    }
+    assert.equal(vfx.getActiveParticleCount(), 0);
+  });
+
+  it('12. enforces hard particle cap (never exceeds MAX_PARTICLE_POOL_SIZE)', () => {
+    const vfx = createEffectsManager();
+    for (let i = 0; i < 40; i += 1) {
+      emitNoteCollectionEffect(vfx, { type: 'bonus', color: '#ffd166' }, 200, 200, '+50');
+    }
+    assert.ok(vfx.particles.length <= MAX_PARTICLE_POOL_SIZE);
+    assert.ok(vfx.getActiveParticleCount() <= MAX_PARTICLE_POOL_SIZE);
+  });
+
+  it('13. produces Level 1 Melody Garden ambient petals & sunlight glow', () => {
+    const vfx = createEffectsManager();
+    const game = initializeGame();
+    startLevel1(game.state);
+    const frame = getLevelEffectFrame(vfx, game.state, 0.8);
+
+    assert.equal(frame.theme, 'garden');
+    assert.ok(frame.ambientGlow >= 0);
+  });
+
+  it('14. produces Level 2 Neon Beat City beat-synchronized pulse and lane activation flash', () => {
+    const vfx = createEffectsManager();
+    const game = initializeGame();
+    startLevel2(game.state);
+    game.state.beatPulse = 0.85;
+    triggerLanePulse(vfx, 2);
+
+    const frame = getLevelEffectFrame(vfx, game.state, 0.5);
+    assert.equal(frame.theme, 'neon');
+    assert.ok(frame.laneAlphas[2] > 0);
+    assert.ok(frame.beatGlow > 0);
+  });
+
+  it('15. produces Level 3 Echo Forest firefly luminescence and pattern pulse', () => {
+    const vfx = createEffectsManager();
+    const game = initializeGame();
+    startLevel3(game.state);
+    const frame = getLevelEffectFrame(vfx, game.state, 1.2);
+
+    assert.equal(frame.theme, 'forest');
+    assert.ok(frame.fireflyIntensity > 0);
+  });
+
+  it('16. produces Level 4 Cosmic Rhythm starlight twinkle and gravity-shift effect', () => {
+    const vfx = createEffectsManager();
+    const game = initializeGame();
+    startLevel4(game.state);
+    activateGravityShift(game.state);
+    const frame = getLevelEffectFrame(vfx, game.state, 0.7);
+
+    assert.equal(frame.theme, 'cosmic');
+    assert.equal(frame.gravityActive, true);
+    assert.ok(frame.gravityAlpha > 0);
+  });
+
+  it('17. produces Level 5 The Final Symphony royal spotlight beams and celebration readiness', () => {
+    const vfx = createEffectsManager();
+    const game = initializeGame();
+    initLevel5(game.state);
+    startFinalPerformance(game.state);
+    game.state.beatPulse = 0.9;
+    const frame = getLevelEffectFrame(vfx, game.state, 1.0);
+
+    assert.equal(frame.theme, 'symphony');
+    assert.ok(frame.spotlightAlpha > 0);
+  });
+
+  it('18. emits dedicated combo milestone ring and burst without modifying score state', () => {
+    const vfx = createEffectsManager();
+    const game = initializeGame();
+    startLevel1(game.state);
+    game.state.score = 150;
+
+    emitComboMilestoneEffect(vfx, 300, 320, 2);
+    assert.equal(game.state.score, 150);
+    assert.ok(vfx.floatingTexts.some((t) => t.active && t.text.includes('COMBO x2')));
+    assert.ok(vfx.rings.some((r) => r.active));
+  });
+
+  it('19. emits score increase popup without duplicating points', () => {
+    const vfx = createEffectsManager();
+    emitScorePopupEffect(vfx, 250, 310, '+50 BONUS!', '#ffd166');
+    const popups = vfx.floatingTexts.filter((t) => t.active && t.text === '+50 BONUS!');
+    assert.equal(popups.length, 1);
+  });
+
+  it('20. triggers smooth level transitions cleanly and blocks duplicate overlapping transitions', () => {
+    const vfx = createEffectsManager();
+    const game = initializeGame();
+    startLevel1(game.state);
+
+    const started = startLevelTransition(vfx, 'Level 1: Melody Garden', 'Catch the sequence!');
+    const duplicate = startLevelTransition(vfx, 'Level 1: Melody Garden', 'Catch the sequence!');
+
+    assert.equal(started, true);
+    assert.equal(duplicate, false);
+    assert.equal(vfx.transition.active, true);
+
+    updateEffectsManager(vfx, game.state, 1.0, 0.8);
+    assert.equal(vfx.transition.active, false);
+  });
+
+  it('21. reduced-effects mode scales down particles/blurs and persists safely', () => {
+    const storage = createMockStorage();
+    const vfx = createEffectsManager();
+    setReducedEffects(vfx, true, storage);
+
+    assert.equal(vfx.reducedEffects, true);
+    assert.equal(loadReducedEffectsSetting(storage), true);
+
+    const normalVfx = createEffectsManager();
+    emitNoteCollectionEffect(normalVfx, { type: 'bonus', color: '#ffd166' }, 200, 200, '+50');
+    emitNoteCollectionEffect(vfx, { type: 'bonus', color: '#ffd166' }, 200, 200, '+50');
+
+    assert.ok(vfx.getActiveParticleCount() <= normalVfx.getActiveParticleCount());
+    assert.equal(getNoteAnimationTransform({ id: 1, type: 'normal' }, 0.5, true).glowBlur <= 6, true);
+  });
+
+  it('22. preserves all Phase 1-16 systems alongside full Phase 17 VFX updates', () => {
+    const vfx = createEffectsManager();
+    const game = initializeGame();
+    setDifficulty(game.state, 'normal');
+    startLevel1(game.state);
+    triggerPlayerAnimation(vfx, 'mistake');
+    triggerPlayerAnimation(vfx, 'celebrate');
+    updateEffectsManager(vfx, game.state, 0.1, 0.016);
+
+    assert.equal(game.state.currentLevel, 1);
+    assert.equal(game.state.status, 'playing');
   });
 });
