@@ -160,3 +160,22 @@ Note Catcher/
 
 - **Game Design & Code:** Developed as the 20-phase **NOTE CATCHER (G0359)** project.
 - **Visuals & Sound:** All 2D artwork, stage backgrounds, note sprites, particle effects, background melodies, and sound effects are 100% original procedural Canvas drawings and Web Audio API synthesizers created inside the codebase—no copyrighted commercial audio or external asset packs are used.
+
+---
+
+## Project Documentation Suite
+
+For deeper technical guides, player references, and repository maintenance templates, explore the documentation files included in this repository:
+
+- [Project Overview](./docs/PROJECT_OVERVIEW.md) — High-level vision, architecture principles, and system interactions.
+- [Game Controls Guide](./docs/CONTROLS_GUIDE.md) — Complete keyboard, mouse, and mobile/touch control reference.
+- [Level Descriptions](./docs/LEVEL_DESCRIPTIONS.md) — Detailed mechanics, rounds, stages, and goals for all 5 musical worlds.
+- [Game Features](./docs/GAME_FEATURES.md) — Note types, difficulty scaling, scoring, combos, ratings, achievements, audio, and VFX.
+- [Folder Structure Guide](./docs/FOLDER_STRUCTURE.md) — Breakdown of every directory and `src/` module in the repository.
+- [Testing Checklist](./docs/TESTING_CHECKLIST.md) — Automated and manual QA checklist across desktop, tablet, and mobile.
+- [Development Notes](./docs/DEVELOPMENT_NOTES.md) — Architectural notes, state isolation rules, and bug-fix lessons learned.
+- [GitHub Publishing Guide](./docs/GITHUB_PUBLISHING_GUIDE.md) — Step-by-step GitHub Desktop and GitHub Pages publishing instructions.
+- [Version History](./CHANGELOG.md) — Milestone history across the 20-phase development roadmap.
+- [Credits & Asset Info](./CREDITS.md) — Procedural visuals, Web Audio synthesis, and asset licensing notes.
+- [Documentation Summary](./docs/DOCUMENTATION_SUMMARY.md) — Complete inventory of project docs and review index.
+- [Bug Report Template](./.github/ISSUE_TEMPLATE/bug_report.md) — Standardized issue template for reporting bugs cleanly.
