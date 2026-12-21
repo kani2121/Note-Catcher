@@ -3,7 +3,12 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>NOTE CATCHER</title>
+    <title>NOTE CATCHER (G0359)</title>
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23100b31'/%3E%3Ctext x='50%25' y='56%25' dominant-baseline='middle' text-anchor='middle' font-size='40' fill='%23ffd166'%3E%E2%99%AB%3C/text%3E%3C/svg%3E"
+    />
     <link rel="stylesheet" href="./style.css" />
   </head>
   <body>
@@ -450,6 +455,29 @@
               </h2>
 
               <ul id="instructionsList" class="instructions-list"></ul>
+
+              <div class="instructions-guide" aria-label="Controls and note types quick guide">
+                <div class="guide-box">
+                  <span class="stat-label">Controls</span>
+                  <p class="guide-copy">
+                    <strong>Move:</strong> &larr; / &rarr; or A / D &bull;
+                    <strong>Cosmic Y:</strong> &uarr; / &darr; or W / S &bull;
+                    <strong>Echo Forest:</strong> Keys 1&ndash;7, C&ndash;B, or Note Pads &bull;
+                    <strong>Pause:</strong> Esc or P
+                  </p>
+                </div>
+                <div class="guide-box">
+                  <span class="stat-label">Collectible Notes &amp; Hazards</span>
+                  <p class="guide-copy">
+                    <strong>Normal (+10)</strong> &bull;
+                    <strong>Bonus Star (+50)</strong> &bull;
+                    <strong>Slow-Mo (5s)</strong> &bull;
+                    <strong>Shield (Blocks 1 Mistake)</strong> &bull;
+                    <strong>Mystery (? Reward)</strong> &bull;
+                    Avoid <strong>Red Hazards</strong> &amp; <strong>Asteroids</strong>!
+                  </p>
+                </div>
+              </div>
 
               <button
                 id="backFromInstructionsBtn"
@@ -1000,7 +1028,7 @@
       </main>
 
       <footer class="game-footer">
-        <span>Phase 18 &ndash; Professional Win, Lose and Pause Screens</span>
+        <span>NOTE CATCHER (G0359) &ndash; Complete Edition</span>
         <span class="footer-dot" aria-hidden="true">&bull;</span>
         <span>5 Musical Worlds &bull; HTML5 Canvas</span>
       </footer>

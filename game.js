@@ -2527,11 +2527,14 @@ function populateStaticCopy(elements, onMemoryPadSelect) {
 
   if (elements.instructionsList) {
     elements.instructionsList.innerHTML = '';
-    for (const itemText of INSTRUCTIONS_ITEMS) {
+    INSTRUCTIONS_ITEMS.forEach((itemText, index) => {
       const li = document.createElement('li');
-      li.textContent = itemText;
+      li.textContent =
+        index === INSTRUCTIONS_ITEMS.length - 1
+          ? 'Use Arrow Keys / A & D (plus On-Screen Touch Buttons) to move and Esc / P to Pause.'
+          : itemText;
       elements.instructionsList.appendChild(li);
-    }
+    });
   }
 
   elements.memoryPadRow &&
@@ -3692,6 +3695,8 @@ function bootstrap() {
   let lastTimestamp = performance.now();
   let elapsed = 0;
   let fireworkTimer = 0;
+  let canvasNeedsResize = true;
+  resizeCanvas(canvas, ctx);
 
   const animate = (now) => {
     const dt = Math.min((now - lastTimestamp) / 1000, 0.05);
@@ -3705,7 +3710,10 @@ function bootstrap() {
       }
     }
 
-    resizeCanvas(canvas, ctx);
+    if (canvasNeedsResize) {
+      resizeCanvas(canvas, ctx);
+      canvasNeedsResize = false;
+    }
     updateFloatingNotes(floatingNotes, dt, elapsed);
 
     const isLevelScreen =
@@ -4022,7 +4030,11 @@ function bootstrap() {
     window.requestAnimationFrame(animate);
   };
 
-  window.addEventListener('resize', () => resizeCanvas(canvas, ctx));
+  const handleViewportResize = () => {
+    canvasNeedsResize = true;
+  };
+  window.addEventListener('resize', handleViewportResize);
+  window.addEventListener('orientationchange', handleViewportResize);
   window.requestAnimationFrame(animate);
 }
 

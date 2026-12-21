@@ -1,0 +1,16 @@
+# Dependencies & test artifacts
+node_modules/
+coverage/
+*.log
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Environment & temporary files
+.env
+.env.*
+tmp/
+.gemini/

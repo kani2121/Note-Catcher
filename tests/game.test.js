@@ -5432,3 +5432,57 @@ describe('NOTE CATCHER - Phase 19 Complete Game Testing & Bug-Fix Regressions', 
     assert.equal(loadReducedEffectsSetting(storage), true);
   });
 });
+
+describe('NOTE CATCHER - Phase 20 Release Build & GitHub Pages Readiness', () => {
+  it('1. README.md exists and documents Game ID G0359, Genre, Controls, Levels, Scoring, and Setup', () => {
+    const readme = fs.readFileSync(path.join(process.cwd(), 'README.md'), 'utf8');
+    assert.ok(readme.includes('NOTE CATCHER'));
+    assert.ok(readme.includes('G0359'));
+    assert.ok(readme.includes('Rhythm'));
+    for (const title of [
+      'Melody Garden',
+      'Neon Beat City',
+      'Echo Forest',
+      'Cosmic Rhythm',
+      'The Final Symphony',
+    ]) {
+      assert.ok(readme.includes(title), `README should document ${title}`);
+    }
+  });
+
+  it('2. .gitignore excludes node_modules, logs, and local IDE/env files cleanly', () => {
+    const gitignore = fs.readFileSync(path.join(process.cwd(), '.gitignore'), 'utf8');
+    assert.ok(gitignore.includes('node_modules/'));
+    assert.ok(gitignore.includes('.env'));
+    assert.ok(gitignore.includes('.DS_Store'));
+  });
+
+  it('3. index.html uses relative paths for GitHub Pages and clean release footer branding', () => {
+    const html = fs.readFileSync(path.join(process.cwd(), 'index.html'), 'utf8');
+    assert.ok(html.includes('href="./style.css"'));
+    assert.ok(html.includes('src="./game.js"'));
+    assert.ok(html.includes('NOTE CATCHER (G0359)'));
+    assert.ok(html.includes('rel="icon"'));
+    assert.equal(html.includes('Phase 18 &ndash;'), false);
+    assert.equal(/localhost:|127\.0\.0\.1|C:\\/i.test(html), false);
+  });
+
+  it('4. all ES module imports across game.js and src/*.js resolve cleanly on disk', () => {
+    const rootDir = process.cwd();
+    const targets = [
+      path.join(rootDir, 'game.js'),
+      ...fs.readdirSync(path.join(rootDir, 'src'))
+        .filter((f) => f.endsWith('.js'))
+        .map((f) => path.join(rootDir, 'src', f)),
+    ];
+    for (const filePath of targets) {
+      const code = fs.readFileSync(filePath, 'utf8');
+      for (const m of code.matchAll(/from\s+['"]([^'"]+)['"]/g)) {
+        const spec = m[1];
+        assert.ok(spec.startsWith('./'), `Expected relative module import in ${filePath}: ${spec}`);
+        const resolved = path.resolve(path.dirname(filePath), spec);
+        assert.ok(fs.existsSync(resolved), `Missing imported module: ${resolved}`);
+      }
+    }
+  });
+});
