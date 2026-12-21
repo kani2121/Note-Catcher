@@ -121,6 +121,13 @@ import {
   triggerPlayerAnimation,
   updateEffectsManager,
 } from './src/effects.js';
+import {
+  createScreenController,
+  getFinalCompletionScreenData,
+  getGameOverScreenData,
+  getPauseScreenData,
+  getVictoryScreenData,
+} from './src/screens.js';
 
 const BASE_WIDTH = STAGE_WIDTH;
 const BASE_HEIGHT = STAGE_HEIGHT;
@@ -2242,135 +2249,97 @@ function updateRatingBadge(badgeEl, rating) {
  * @param {object} state
  * @param {object} elements
  */
-function renderResultScreens(state, elements) {
-  const isLevel2 = state.currentLevel === 2;
-  const isLevel3 = state.currentLevel === 3;
-  const isLevel4 = state.currentLevel === 4;
-  const isLevel5 = state.currentLevel === 5;
-  const perf = state.finalPerformance;
-
+function renderResultScreens(state, elements, confirmRestartPending = false) {
   if (state.status === 'final-intro' && elements.finalIntroMistakes) {
     elements.finalIntroMistakes.textContent = String(state.maxMistakes);
   }
 
-  if (state.status === 'level-complete' && isLevel5) {
-    if (elements.victoryScore) elements.victoryScore.textContent = String(state.score || state.finalScore);
+  if (state.status === 'level-complete' && state.currentLevel === 5) {
+    const vm = getFinalCompletionScreenData(state);
+    if (elements.victoryScore) elements.victoryScore.textContent = String(vm.overallScore);
+    if (elements.victoryBestScore) elements.victoryBestScore.textContent = String(vm.bestScore);
+    if (elements.victoryLevelsCompleted) {
+      elements.victoryLevelsCompleted.textContent = `${vm.completedLevelsCount} / ${vm.totalLevels}`;
+    }
     if (elements.victoryScoreBreakdown) {
-      elements.victoryScoreBreakdown.textContent = `${state.baseScore || 0} / ${state.bonusScore || 0}`;
+      elements.victoryScoreBreakdown.textContent = `${vm.baseScore} / ${vm.bonusScore}`;
     }
-    if (elements.victoryNotes) elements.victoryNotes.textContent = String(state.caughtNotes);
-    if (elements.victoryAccuracy) elements.victoryAccuracy.textContent = `${state.accuracy}%`;
-    if (elements.victoryMistakes) elements.victoryMistakes.textContent = String(state.totalMistakes);
-    if (elements.victoryBestCombo) {
-      elements.victoryBestCombo.textContent = String(Math.max(state.highestCombo || 0, state.bestCombo || 0));
-    }
-    updateRatingBadge(elements.victoryRatingBadge, state.levelRating || perf?.rating || { grade: 'S', label: 'Grand Maestro!' });
+    if (elements.victoryNotes) elements.victoryNotes.textContent = String(vm.collectedNotes);
+    if (elements.victoryAccuracy) elements.victoryAccuracy.textContent = `${vm.accuracy}%`;
+    if (elements.victoryMistakes) elements.victoryMistakes.textContent = String(vm.totalMistakes);
+    if (elements.victoryBestCombo) elements.victoryBestCombo.textContent = String(vm.highestCombo);
+    updateRatingBadge(elements.victoryRatingBadge, vm.rating);
     if (elements.victoryNewHighScoreBadge) {
-      elements.victoryNewHighScoreBadge.hidden = !perf?.isNewHighScore;
+      elements.victoryNewHighScoreBadge.hidden = !vm.isNewHighScore;
     }
-    populateAchievementChips(elements.victoryAchievementsList, elements.victoryAchievementsBox, state.recentAchievements);
+    populateAchievementChips(elements.victoryAchievementsList, elements.victoryAchievementsBox, vm.achievementsEarned);
     if (elements.victoryStars) {
       elements.victoryStars.innerHTML = '';
       for (let i = 1; i <= 3; i += 1) {
         const star = document.createElement('span');
-        star.className = `star-icon${i <= state.stars ? ' is-earned' : ''}`;
+        star.className = `star-icon${i <= vm.stars ? ' is-earned' : ''}`;
         star.textContent = '\u2605';
         elements.victoryStars.appendChild(star);
       }
     }
   } else if (state.status === 'level-complete') {
-    if (elements.completeTag) {
-      elements.completeTag.textContent = isLevel4
-        ? 'LEVEL 4 COMPLETE!'
-        : isLevel3
-          ? 'LEVEL 3 COMPLETE!'
-          : isLevel2
-            ? 'LEVEL 2 COMPLETE!'
-            : 'LEVEL 1 COMPLETE!';
-    }
-    if (elements.completeHeading) {
-      elements.completeHeading.textContent = isLevel4
-        ? 'Cosmic Rhythm Cleared'
-        : isLevel3
-          ? 'Echo Forest Cleared'
-          : isLevel2
-            ? 'Neon Beat City Cleared'
-            : 'Melody Garden Cleared';
-    }
-    updateRatingBadge(elements.completeRatingBadge, state.levelRating || perf?.rating || { grade: 'C', label: 'Level Completed!' });
+    const vm = getVictoryScreenData(state);
+    if (elements.completeTag) elements.completeTag.textContent = vm.tag;
+    if (elements.completeHeading) elements.completeHeading.textContent = vm.heading;
+    if (elements.completeMessage) elements.completeMessage.textContent = vm.completionMessage;
+    updateRatingBadge(elements.completeRatingBadge, vm.rating);
     if (elements.newHighScoreBadge) {
-      elements.newHighScoreBadge.hidden = !perf?.isNewHighScore;
+      elements.newHighScoreBadge.hidden = !vm.isNewHighScore;
     }
-    if (elements.completeScore) {
-      elements.completeScore.textContent = String(state.score);
-    }
+    if (elements.completeScore) elements.completeScore.textContent = String(vm.finalScore);
+    if (elements.completeBestScore) elements.completeBestScore.textContent = String(vm.bestScore);
     if (elements.completeScoreBreakdown) {
-      elements.completeScoreBreakdown.textContent = `${state.baseScore || 0} / ${state.bonusScore || 0}`;
+      elements.completeScoreBreakdown.textContent = `${vm.baseScore} / ${vm.bonusScore}`;
     }
-    if (elements.completeReward) {
-      elements.completeReward.textContent = `+${state.completionReward?.total || 0}`;
+    if (elements.completeReward) elements.completeReward.textContent = `+${vm.rewardBonus}`;
+    if (elements.completeBestCombo) elements.completeBestCombo.textContent = String(vm.highestCombo);
+    if (elements.completeAccuracy) elements.completeAccuracy.textContent = `${vm.accuracy}%`;
+    if (elements.completeMistakes) elements.completeMistakes.textContent = String(vm.totalMistakes);
+    if (elements.completeTimeLeft) elements.completeTimeLeft.textContent = `${vm.timeLeft}s`;
+    if (elements.nextLevelBtn) {
+      elements.nextLevelBtn.disabled = !vm.nextLevelUnlocked;
     }
-    if (elements.completeBestCombo) {
-      elements.completeBestCombo.textContent = String(state.highestCombo || 0);
-    }
-    if (elements.completeAccuracy) {
-      elements.completeAccuracy.textContent = `${state.accuracy}%`;
-    }
-    if (elements.completeTimeLeft) {
-      elements.completeTimeLeft.textContent = `${Math.max(0, Math.round(state.levelTimer || 0))}s`;
-    }
-    populateAchievementChips(elements.completeAchievementsList, elements.completeAchievementsBox, state.recentAchievements);
+    populateAchievementChips(elements.completeAchievementsList, elements.completeAchievementsBox, vm.achievementsUnlocked);
     if (elements.completeStars) {
       elements.completeStars.innerHTML = '';
       for (let i = 1; i <= 3; i += 1) {
         const star = document.createElement('span');
-        star.className = `star-icon${i <= state.stars ? ' is-earned' : ''}`;
+        star.className = `star-icon${i <= vm.stars ? ' is-earned' : ''}`;
         star.textContent = '\u2605';
         elements.completeStars.appendChild(star);
       }
     }
   } else if (state.status === 'level-failed') {
-    if (elements.failHeading) {
-      elements.failHeading.textContent = isLevel5
-        ? 'FINAL PERFORMANCE FAILED'
-        : isLevel4
-          ? 'Orbit Lost'
-          : isLevel3
-            ? 'Echo Faded'
-            : isLevel2
-              ? 'Beat Disrupted'
-              : 'Melody Interrupted';
-    }
-    if (elements.failReason) {
-      elements.failReason.textContent = state.failReason || 'Keep practicing the rhythm!';
-    }
-    if (elements.failScore) {
-      elements.failScore.textContent = String(state.score);
-    }
-    if (elements.failAccuracy) {
-      elements.failAccuracy.textContent = `${state.accuracy}%`;
-    }
+    const vm = getGameOverScreenData(state);
+    if (elements.failLevelName) elements.failLevelName.textContent = vm.levelLabel;
+    if (elements.failHeading) elements.failHeading.textContent = vm.heading;
+    if (elements.failReason) elements.failReason.textContent = vm.retryMessage;
+    if (elements.failScore) elements.failScore.textContent = String(vm.finalScore);
+    if (elements.failBestScore) elements.failBestScore.textContent = String(vm.bestScore);
+    if (elements.failAccuracy) elements.failAccuracy.textContent = `${vm.accuracy}%`;
+    if (elements.failBestCombo) elements.failBestCombo.textContent = String(vm.highestCombo);
     if (elements.failStagesBox && elements.failStages) {
-      elements.failStagesBox.hidden = !isLevel5;
-      elements.failStages.textContent = `${state.completedStages.length} / 4`;
+      elements.failStagesBox.hidden = !vm.showStages;
+      elements.failStages.textContent = `${vm.stagesCompleted} / ${vm.totalStages}`;
     }
     if (elements.failMistakesBox && elements.failMistakes) {
       elements.failMistakesBox.hidden = false;
-      const shielded = state.shieldProtectedMistakes || 0;
-      elements.failMistakes.textContent = shielded > 0
-        ? `${state.totalMistakes || 0} (${shielded} shielded)`
-        : String(state.totalMistakes || 0);
+      elements.failMistakes.textContent = vm.mistakesText;
     }
-  } else if (state.status === 'paused' && elements.pauseHeading) {
-    elements.pauseHeading.textContent = isLevel5
-      ? 'The Final Symphony Paused'
-      : isLevel4
-        ? 'Cosmic Rhythm Paused'
-        : isLevel3
-          ? 'Echo Forest Paused'
-          : isLevel2
-            ? 'Neon Beat City Paused'
-            : 'Melody Garden Paused';
+  } else if (state.status === 'paused') {
+    const vm = getPauseScreenData(state, confirmRestartPending);
+    if (elements.pauseHeading) elements.pauseHeading.textContent = vm.heading;
+    if (elements.pauseLevelName) elements.pauseLevelName.textContent = vm.levelLabel;
+    if (elements.pauseScore) elements.pauseScore.textContent = String(vm.currentScore);
+    if (elements.pauseDifficulty) elements.pauseDifficulty.textContent = vm.difficulty;
+    if (elements.pauseRestartConfirmBox) {
+      elements.pauseRestartConfirmBox.hidden = !vm.confirmRestartPending;
+    }
   }
 }
 
@@ -2440,10 +2409,21 @@ function syncEffectsSettingsUi(vfx, elements) {
  * @param {object} elements
  * @param {number} selectedWorld
  */
-function renderUI(state, elements, selectedWorld) {
+let lastRenderedScreenStatus = '';
+
+function renderUI(state, elements, selectedWorld, screenCtrl = null) {
   syncHudValues(state, elements);
-  renderResultScreens(state, elements);
+  renderResultScreens(state, elements, Boolean(screenCtrl?.confirmRestartPending));
   syncAudioSettingsUi(state, elements);
+
+  const prevStatus = lastRenderedScreenStatus;
+  lastRenderedScreenStatus = state.status;
+  if (state.status !== prevStatus) {
+    if (state.status === 'paused') elements.resumeBtn?.focus?.();
+    else if (state.status === 'level-complete' && state.currentLevel === 5) elements.playAgainBtn?.focus?.();
+    else if (state.status === 'level-complete') elements.nextLevelBtn?.focus?.();
+    else if (state.status === 'level-failed') elements.retryLevelBtn?.focus?.();
+  }
 
   if (elements.soundBtn && elements.soundBtnLabel) {
     const sfxOn = state.soundEffectsEnabled !== false && state.soundEnabled !== false;
@@ -2813,6 +2793,7 @@ function bootstrap() {
 
   const floatingNotes = createFloatingNotes(18);
   const vfx = createEffectsManager({ reducedEffects: loadReducedEffectsSetting() });
+  const screenCtrl = createScreenController();
   let selectedWorld = 1;
   let spawnTimer = 0;
   let lastLevel2Lane = null;
@@ -2928,20 +2909,30 @@ function bootstrap() {
     pauseBtn: document.getElementById('pauseBtn'),
     pauseScreen: document.getElementById('pauseScreen'),
     pauseHeading: document.getElementById('pauseHeading'),
+    pauseLevelName: document.getElementById('pauseLevelName'),
+    pauseScore: document.getElementById('pauseScore'),
+    pauseDifficulty: document.getElementById('pauseDifficulty'),
+    pauseRestartConfirmBox: document.getElementById('pauseRestartConfirmBox'),
+    confirmPauseRestartBtn: document.getElementById('confirmPauseRestartBtn'),
+    cancelPauseRestartBtn: document.getElementById('cancelPauseRestartBtn'),
     resumeBtn: document.getElementById('resumeBtn'),
     retryFromPauseBtn: document.getElementById('retryFromPauseBtn'),
+    levelSelectFromPauseBtn: document.getElementById('levelSelectFromPauseBtn'),
     menuFromPauseBtn: document.getElementById('menuFromPauseBtn'),
     levelCompleteScreen: document.getElementById('levelCompleteScreen'),
     completeTag: document.getElementById('completeTag'),
     completeHeading: document.getElementById('completeHeading'),
+    completeMessage: document.getElementById('completeMessage'),
     completeRatingBadge: document.getElementById('completeRatingBadge'),
     newHighScoreBadge: document.getElementById('newHighScoreBadge'),
     completeStars: document.getElementById('completeStars'),
     completeScore: document.getElementById('completeScore'),
+    completeBestScore: document.getElementById('completeBestScore'),
     completeScoreBreakdown: document.getElementById('completeScoreBreakdown'),
     completeReward: document.getElementById('completeReward'),
     completeBestCombo: document.getElementById('completeBestCombo'),
     completeAccuracy: document.getElementById('completeAccuracy'),
+    completeMistakes: document.getElementById('completeMistakes'),
     completeTimeLeft: document.getElementById('completeTimeLeft'),
     completeAchievementsBox: document.getElementById('completeAchievementsBox'),
     completeAchievementsList: document.getElementById('completeAchievementsList'),
@@ -2950,6 +2941,8 @@ function bootstrap() {
     victoryNewHighScoreBadge: document.getElementById('victoryNewHighScoreBadge'),
     victoryStars: document.getElementById('victoryStars'),
     victoryScore: document.getElementById('victoryScore'),
+    victoryBestScore: document.getElementById('victoryBestScore'),
+    victoryLevelsCompleted: document.getElementById('victoryLevelsCompleted'),
     victoryScoreBreakdown: document.getElementById('victoryScoreBreakdown'),
     victoryNotes: document.getElementById('victoryNotes'),
     victoryAccuracy: document.getElementById('victoryAccuracy'),
@@ -2964,10 +2957,13 @@ function bootstrap() {
     levelSelectFromVictoryBtn: document.getElementById('levelSelectFromVictoryBtn'),
     menuFromVictoryBtn: document.getElementById('menuFromVictoryBtn'),
     levelFailedScreen: document.getElementById('levelFailedScreen'),
+    failLevelName: document.getElementById('failLevelName'),
     failHeading: document.getElementById('failHeading'),
     failReason: document.getElementById('failReason'),
     failScore: document.getElementById('failScore'),
+    failBestScore: document.getElementById('failBestScore'),
     failAccuracy: document.getElementById('failAccuracy'),
+    failBestCombo: document.getElementById('failBestCombo'),
     failStagesBox: document.getElementById('failStagesBox'),
     failStages: document.getElementById('failStages'),
     failMistakesBox: document.getElementById('failMistakesBox'),
@@ -2982,6 +2978,7 @@ function bootstrap() {
     backFromLevelBtn: document.getElementById('backFromLevelBtn'),
     nextLevelBtn: document.getElementById('nextLevelBtn'),
     replayLevelBtn: document.getElementById('replayLevelBtn'),
+    levelSelectFromCompleteBtn: document.getElementById('levelSelectFromCompleteBtn'),
     menuFromCompleteBtn: document.getElementById('menuFromCompleteBtn'),
     retryLevelBtn: document.getElementById('retryLevelBtn'),
     levelSelectFromFailBtn: document.getElementById('levelSelectFromFailBtn'),
@@ -3151,6 +3148,7 @@ function bootstrap() {
 
     ensureBrowserAudioReady();
     clearInputs();
+    screenCtrl.cancelRestartConfirm();
     vfx.clearAll();
     spawnTimer = 0;
     lastLevel2Lane = null;
@@ -3190,6 +3188,7 @@ function bootstrap() {
   const restartCurrentLevel = () => {
     ensureBrowserAudioReady();
     clearInputs();
+    screenCtrl.cancelRestartConfirm();
     vfx.clearAll();
     spawnTimer = 0;
     lastLevel2Lane = null;
@@ -3236,9 +3235,9 @@ function bootstrap() {
     lastLevel2Lane = null;
     stopAllAudio(game.state);
     playSoundEffect('button', game.state);
-    returnToMenu(game.state);
+    screenCtrl.navigateToMenu(game.state, vfx);
     hudPresenter.resetCache();
-    renderUI(game.state, elements, selectedWorld);
+    renderUI(game.state, elements, selectedWorld, screenCtrl);
   };
 
   populateStaticCopy(elements, handleMemoryPadSelect);
@@ -3290,13 +3289,17 @@ function bootstrap() {
   const handleOpenLevelSelect = () => {
     ensureBrowserAudioReady();
     clearInputs();
+    screenCtrl.cancelRestartConfirm();
+    vfx.clearAll();
+    spawnTimer = 0;
+    lastLevel2Lane = null;
     stopAllAudio(game.state);
-    syncUnlockedLevels(game.state);
-    openLevelSelect(game.state);
+    screenCtrl.navigateToLevelSelect(game.state, vfx);
     selectedWorld = game.state.selectedLevel || 1;
     if (elements.resetConfirmRow) elements.resetConfirmRow.hidden = true;
     playSoundEffect('button', game.state);
-    renderUI(game.state, elements, selectedWorld);
+    hudPresenter.resetCache();
+    renderUI(game.state, elements, selectedWorld, screenCtrl);
   };
 
   elements.levelSelectBtn?.addEventListener('click', handleOpenLevelSelect);
@@ -3415,6 +3418,7 @@ function bootstrap() {
   elements.startPerformanceBtn?.addEventListener('click', () => {
     ensureBrowserAudioReady();
     clearInputs();
+    screenCtrl.cancelRestartConfirm();
     vfx.clearAll();
     spawnTimer = 0;
     startFinalPerformance(game.state);
@@ -3428,16 +3432,35 @@ function bootstrap() {
   elements.playBtn?.addEventListener('click', startSelectedWorld);
   elements.replayLevelBtn?.addEventListener('click', restartCurrentLevel);
   elements.retryLevelBtn?.addEventListener('click', restartCurrentLevel);
-  elements.retryFromPauseBtn?.addEventListener('click', restartCurrentLevel);
   elements.playAgainBtn?.addEventListener('click', restartCurrentLevel);
 
-  const handlePauseFromHud = () => {
+  elements.retryFromPauseBtn?.addEventListener('click', () => {
+    if (screenCtrl.requestRestartConfirm(game.state)) {
+      playSoundEffect('button', game.state);
+      renderUI(game.state, elements, selectedWorld, screenCtrl);
+    }
+  });
+
+  elements.confirmPauseRestartBtn?.addEventListener('click', () => {
+    screenCtrl.confirmRestart(game.state, () => restartCurrentLevel(), vfx);
+  });
+
+  elements.cancelPauseRestartBtn?.addEventListener('click', () => {
+    screenCtrl.cancelRestartConfirm();
+    playSoundEffect('button', game.state);
+    renderUI(game.state, elements, selectedWorld, screenCtrl);
+  });
+
+  const handlePauseFromHud = (event) => {
+    event?.stopPropagation?.();
+    event?.currentTarget?.blur?.();
     clearInputs();
-    pauseGame(game.state);
-    pauseBackgroundMusic(game.state);
-    stopCosmicAmbient();
-    playSoundEffect('pause', game.state);
-    renderUI(game.state, elements, selectedWorld);
+    if (screenCtrl.pause(game.state, vfx)) {
+      pauseBackgroundMusic(game.state);
+      stopCosmicAmbient();
+      playSoundEffect('pause', game.state);
+      renderUI(game.state, elements, selectedWorld, screenCtrl);
+    }
   };
 
   elements.pauseBtn?.addEventListener('click', handlePauseFromHud);
@@ -3446,13 +3469,14 @@ function bootstrap() {
   elements.resumeBtn?.addEventListener('click', () => {
     ensureBrowserAudioReady();
     clearInputs();
-    resumeGame(game.state);
-    resumeBackgroundMusic(game.state);
-    playSoundEffect('resume', game.state);
-    if (game.state.currentLevel === 4) {
-      startCosmicAmbient(game.state.soundEnabled);
+    if (screenCtrl.resume(game.state, vfx)) {
+      resumeBackgroundMusic(game.state);
+      playSoundEffect('resume', game.state);
+      if (game.state.currentLevel === 4) {
+        startCosmicAmbient(game.state.soundEnabled);
+      }
+      renderUI(game.state, elements, selectedWorld, screenCtrl);
     }
-    renderUI(game.state, elements, selectedWorld);
   });
 
   elements.instructionsBtn?.addEventListener('click', () => {
@@ -3460,7 +3484,7 @@ function bootstrap() {
     clearInputs();
     openInstructions(game.state);
     playSoundEffect('button', game.state);
-    renderUI(game.state, elements, selectedWorld);
+    renderUI(game.state, elements, selectedWorld, screenCtrl);
   });
 
   elements.soundBtn?.addEventListener('click', handleToggleSfxSetting);
@@ -3468,42 +3492,46 @@ function bootstrap() {
   elements.nextLevelBtn?.addEventListener('click', () => {
     ensureBrowserAudioReady();
     clearInputs();
+    screenCtrl.cancelRestartConfirm();
     vfx.clearAll();
     spawnTimer = 0;
     lastLevel2Lane = null;
     stopCosmicAmbient();
     stopBackgroundMusic(game.state);
-    advanceFromCompletedLevel(game.state);
+    const advanceRes = screenCtrl.advanceNextLevel(game.state, vfx);
+    if (!advanceRes.started) {
+      playSoundEffect('wrong', game.state);
+      renderUI(game.state, elements, selectedWorld, screenCtrl);
+      return;
+    }
     if (game.state.status === 'playing' && game.state.currentLevel === 2) {
       selectedWorld = 2;
       lastLevel2Lane = spawnLevel2Wave(game.state, lastLevel2Lane);
       playBackgroundMusic(2, game.state);
-      startLevelTransition(vfx, 'LEVEL 2', 'Neon Beat City');
     } else if (game.state.status === 'playing' && game.state.currentLevel === 3) {
       selectedWorld = 3;
       playBackgroundMusic(3, game.state);
-      startLevelTransition(vfx, 'LEVEL 3', 'Echo Forest');
     } else if (game.state.status === 'playing' && game.state.currentLevel === 4) {
       selectedWorld = 4;
       lastLevel4Path = 0;
       spawnLevel4Note(game.state, { pathIndex: 0 });
       playBackgroundMusic(4, game.state);
       startCosmicAmbient(game.state.soundEnabled);
-      startLevelTransition(vfx, 'LEVEL 4', 'Cosmic Rhythm');
     } else if (game.state.status === 'final-intro' && game.state.currentLevel === 5) {
       selectedWorld = 5;
       playSoundEffect('final-intro', game.state);
-      startLevelTransition(vfx, 'LEVEL 5', 'The Final Symphony');
     }
-    renderUI(game.state, elements, selectedWorld);
+    renderUI(game.state, elements, selectedWorld, screenCtrl);
   });
 
   elements.backFromInstructionsBtn?.addEventListener('click', handleReturnToMenu);
   elements.backFromLevelBtn?.addEventListener('click', handleReturnToMenu);
   elements.backFromFinalIntroBtn?.addEventListener('click', handleReturnToMenu);
+  elements.levelSelectFromCompleteBtn?.addEventListener('click', handleOpenLevelSelect);
   elements.menuFromCompleteBtn?.addEventListener('click', handleReturnToMenu);
   elements.menuFromFailBtn?.addEventListener('click', handleReturnToMenu);
   elements.levelSelectFromFailBtn?.addEventListener('click', handleOpenLevelSelect);
+  elements.levelSelectFromPauseBtn?.addEventListener('click', handleOpenLevelSelect);
   elements.menuFromPauseBtn?.addEventListener('click', handleReturnToMenu);
   elements.menuFromVictoryBtn?.addEventListener('click', handleReturnToMenu);
   elements.levelSelectFromVictoryBtn?.addEventListener('click', handleOpenLevelSelect);
@@ -3520,20 +3548,22 @@ function bootstrap() {
     ) {
       clearInputs();
       if (game.state.status === 'playing') {
-        pauseGame(game.state);
-        pauseBackgroundMusic(game.state);
-        stopCosmicAmbient();
-        playSoundEffect('pause', game.state);
+        if (screenCtrl.pause(game.state, vfx)) {
+          pauseBackgroundMusic(game.state);
+          stopCosmicAmbient();
+          playSoundEffect('pause', game.state);
+        }
       } else {
         ensureBrowserAudioReady();
-        resumeGame(game.state);
-        resumeBackgroundMusic(game.state);
-        playSoundEffect('resume', game.state);
-        if (game.state.currentLevel === 4) {
-          startCosmicAmbient(game.state.soundEnabled);
+        if (screenCtrl.resume(game.state, vfx)) {
+          resumeBackgroundMusic(game.state);
+          playSoundEffect('resume', game.state);
+          if (game.state.currentLevel === 4) {
+            startCosmicAmbient(game.state.soundEnabled);
+          }
         }
       }
-      renderUI(game.state, elements, selectedWorld);
+      renderUI(game.state, elements, selectedWorld, screenCtrl);
       return;
     }
 
@@ -3917,7 +3947,7 @@ function bootstrap() {
           playSoundEffect('high-score', game.state, { bypassCooldown: true });
         }
         clearInputs();
-        renderUI(game.state, elements, selectedWorld);
+        renderUI(game.state, elements, selectedWorld, screenCtrl);
       } else {
         syncHudValues(game.state, elements);
       }

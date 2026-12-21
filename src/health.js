@@ -154,6 +154,10 @@ export function triggerGameOver(state, reason = 'Out of health!') {
     return state;
   }
 
+  if (state.status === 'level-failed' && state.isGameOver) {
+    return state;
+  }
+
   state.status = 'level-failed';
   state.isGameOver = true;
   state.lowHealthWarning = false;

@@ -605,7 +605,9 @@
             <!-- Pause Screen -->
             <section
               id="pauseScreen"
-              class="screen-panel info-card result-card"
+              class="screen-panel info-card result-card pause-card"
+              role="dialog"
+              aria-modal="true"
               aria-labelledby="pauseHeading"
               hidden
             >
@@ -613,7 +615,21 @@
               <h2 id="pauseHeading" class="panel-title level-title">
                 Game Paused
               </h2>
-              <p class="level-copy">Catch your breath and tune your audio anytime.</p>
+
+              <div class="pause-meta-strip" aria-label="Paused game status">
+                <div class="pause-meta-item">
+                  <span class="stat-label">Level</span>
+                  <span id="pauseLevelName" class="pause-meta-value">Level 1: Melody Garden</span>
+                </div>
+                <div class="pause-meta-item">
+                  <span class="stat-label">Score</span>
+                  <span id="pauseScore" class="pause-meta-value">0</span>
+                </div>
+                <div class="pause-meta-item">
+                  <span class="stat-label">Difficulty</span>
+                  <span id="pauseDifficulty" class="pause-meta-value">NORMAL</span>
+                </div>
+              </div>
 
               <div class="audio-settings-grid audio-settings-compact" aria-label="In-game audio settings">
                 <div class="audio-setting-row">
@@ -681,12 +697,29 @@
                 </div>
               </div>
 
-              <div class="result-actions">
+              <div id="pauseRestartConfirmBox" class="confirm-restart-box" role="alertdialog" aria-labelledby="pauseRestartPrompt" hidden>
+                <p id="pauseRestartPrompt" class="confirm-restart-copy">
+                  Restart this level? Current run progress will be reset.
+                </p>
+                <div class="confirm-restart-actions">
+                  <button id="confirmPauseRestartBtn" type="button" class="arcade-btn btn-danger-compact">
+                    CONFIRM RESTART
+                  </button>
+                  <button id="cancelPauseRestartBtn" type="button" class="arcade-btn btn-secondary btn-compact-inline">
+                    CANCEL
+                  </button>
+                </div>
+              </div>
+
+              <div class="result-actions result-actions-grid">
                 <button id="resumeBtn" type="button" class="arcade-btn btn-play">
                   RESUME
                 </button>
                 <button id="retryFromPauseBtn" type="button" class="arcade-btn btn-secondary">
-                  RETRY LEVEL
+                  RESTART LEVEL
+                </button>
+                <button id="levelSelectFromPauseBtn" type="button" class="arcade-btn btn-secondary">
+                  LEVEL SELECTION
                 </button>
                 <button id="menuFromPauseBtn" type="button" class="arcade-btn btn-secondary">
                   MAIN MENU
@@ -694,10 +727,12 @@
               </div>
             </section>
 
-            <!-- Level Complete Screen -->
+            <!-- Level Complete / Victory Screen -->
             <section
               id="levelCompleteScreen"
-              class="screen-panel info-card result-card"
+              class="screen-panel info-card result-card victory-card"
+              role="dialog"
+              aria-modal="true"
               aria-labelledby="completeHeading"
               hidden
             >
@@ -705,6 +740,7 @@
               <h2 id="completeHeading" class="panel-title level-title">
                 Melody Garden Cleared
               </h2>
+              <p id="completeMessage" class="level-copy">Harmony restored across Melody Garden!</p>
               <div class="rating-row">
                 <div id="completeRatingBadge" class="rating-badge is-grade-s" aria-label="Performance rating">
                   <span class="rating-letter">S</span>
@@ -718,6 +754,10 @@
                 <div class="stat-box">
                   <span class="stat-label">Final Score</span>
                   <span id="completeScore" class="stat-value">0</span>
+                </div>
+                <div class="stat-box">
+                  <span class="stat-label">Best Score</span>
+                  <span id="completeBestScore" class="stat-value">0</span>
                 </div>
                 <div class="stat-box">
                   <span class="stat-label">Base / Bonus</span>
@@ -736,6 +776,10 @@
                   <span id="completeAccuracy" class="stat-value">100%</span>
                 </div>
                 <div class="stat-box">
+                  <span class="stat-label">Mistakes</span>
+                  <span id="completeMistakes" class="stat-value">0</span>
+                </div>
+                <div class="stat-box">
                   <span class="stat-label">Time Left</span>
                   <span id="completeTimeLeft" class="stat-value">0s</span>
                 </div>
@@ -745,12 +789,15 @@
                 <div id="completeAchievementsList" class="achievement-chips"></div>
               </div>
 
-              <div class="result-actions">
+              <div class="result-actions result-actions-grid">
                 <button id="nextLevelBtn" type="button" class="arcade-btn btn-play">
                   NEXT LEVEL &rarr;
                 </button>
                 <button id="replayLevelBtn" type="button" class="arcade-btn btn-secondary">
-                  REPLAY
+                  REPLAY LEVEL
+                </button>
+                <button id="levelSelectFromCompleteBtn" type="button" class="arcade-btn btn-secondary">
+                  LEVEL SELECTION
                 </button>
                 <button id="menuFromCompleteBtn" type="button" class="arcade-btn btn-secondary">
                   MAIN MENU
@@ -758,14 +805,17 @@
               </div>
             </section>
 
-            <!-- Level 1 Failed Screen -->
+            <!-- Game Over Screen -->
             <section
               id="levelFailedScreen"
               class="screen-panel info-card result-card fail-card"
+              role="dialog"
+              aria-modal="true"
               aria-labelledby="failHeading"
               hidden
             >
-              <span class="panel-tag fail-tag">LEVEL FAILED</span>
+              <span id="failTag" class="panel-tag fail-tag">GAME OVER</span>
+              <span id="failLevelName" class="screen-level-pill">Level 1: Melody Garden</span>
               <h2 id="failHeading" class="panel-title">
                 Melody Interrupted
               </h2>
@@ -773,12 +823,20 @@
 
               <div class="result-stats">
                 <div class="stat-box">
-                  <span class="stat-label">Score</span>
+                  <span class="stat-label">Final Score</span>
                   <span id="failScore" class="stat-value">0</span>
+                </div>
+                <div class="stat-box">
+                  <span class="stat-label">Best Score</span>
+                  <span id="failBestScore" class="stat-value">0</span>
                 </div>
                 <div class="stat-box">
                   <span class="stat-label">Accuracy</span>
                   <span id="failAccuracy" class="stat-value">100%</span>
+                </div>
+                <div class="stat-box">
+                  <span class="stat-label">Best Combo</span>
+                  <span id="failBestCombo" class="stat-value">0</span>
                 </div>
                 <div id="failStagesBox" class="stat-box" hidden>
                   <span class="stat-label">Stages Done</span>
@@ -792,7 +850,7 @@
 
               <div class="result-actions">
                 <button id="retryLevelBtn" type="button" class="arcade-btn btn-play">
-                  RETRY
+                  RETRY LEVEL
                 </button>
                 <button id="levelSelectFromFailBtn" type="button" class="arcade-btn btn-secondary">
                   LEVEL SELECTION
@@ -807,6 +865,8 @@
             <section
               id="finalVictoryScreen"
               class="screen-panel info-card result-card royal-card"
+              role="dialog"
+              aria-modal="true"
               aria-labelledby="victoryTitle"
               hidden
             >
@@ -814,6 +874,7 @@
               <h2 id="victoryTitle" class="panel-title level-title royal-title">
                 THE MUSIC WORLD IS RESTORED!
               </h2>
+              <p id="victorySubtitle" class="level-copy">The Final Symphony &bull; Ultimate Note Keeper</p>
               <div class="rating-row">
                 <div id="victoryRatingBadge" class="rating-badge is-grade-s" aria-label="Final performance rating">
                   <span class="rating-letter">S</span>
@@ -827,6 +888,14 @@
                 <div class="stat-box">
                   <span class="stat-label">Final Score</span>
                   <span id="victoryScore" class="stat-value">0</span>
+                </div>
+                <div class="stat-box">
+                  <span class="stat-label">Best Score</span>
+                  <span id="victoryBestScore" class="stat-value">0</span>
+                </div>
+                <div class="stat-box">
+                  <span class="stat-label">Levels Cleared</span>
+                  <span id="victoryLevelsCompleted" class="stat-value">5 / 5</span>
                 </div>
                 <div class="stat-box">
                   <span class="stat-label">Base / Bonus</span>
@@ -850,13 +919,13 @@
                 </div>
               </div>
               <div id="victoryAchievementsBox" class="summary-achievements" hidden>
-                <span class="stat-label">Achievements Unlocked</span>
+                <span class="stat-label">Achievements Earned</span>
                 <div id="victoryAchievementsList" class="achievement-chips"></div>
               </div>
 
-              <div class="result-actions">
+              <div class="result-actions result-actions-grid">
                 <button id="playAgainBtn" type="button" class="arcade-btn btn-play">
-                  PLAY AGAIN
+                  REPLAY FINAL
                 </button>
                 <button id="levelSelectFromVictoryBtn" type="button" class="arcade-btn btn-secondary">
                   LEVEL SELECTION
@@ -931,7 +1000,7 @@
       </main>
 
       <footer class="game-footer">
-        <span>Phase 17 &ndash; Advanced Animations and Visual Effects</span>
+        <span>Phase 18 &ndash; Professional Win, Lose and Pause Screens</span>
         <span class="footer-dot" aria-hidden="true">&bull;</span>
         <span>5 Musical Worlds &bull; HTML5 Canvas</span>
       </footer>

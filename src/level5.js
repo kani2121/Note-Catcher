@@ -818,9 +818,7 @@ export function updateLevel5(
   updateCastleEnvironment(state.castleEnvironment, safeDt);
 
   if (state.levelTimer <= 0) {
-    state.status = 'level-failed';
-    state.failReason = 'Time expired before completing the Final Symphony!';
-    state.activeNotes = [];
+    triggerGameOver(state, 'Time expired before completing the Final Symphony!');
     state.accuracy = calculateAccuracy(
       state.correctCatches,
       state.incorrectCatches,

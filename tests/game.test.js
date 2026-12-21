@@ -188,6 +188,7 @@ import {
   registerMistake,
   resetHealth,
   restoreHealth,
+  triggerGameOver,
 } from '../src/health.js';
 import {
   computeHudSnapshot,
@@ -228,6 +229,16 @@ import {
   triggerPlayerAnimation,
   updateEffectsManager,
 } from '../src/effects.js';
+import {
+  createScreenController,
+  getFinalCompletionScreenData,
+  getGameOverScreenData,
+  getPauseScreenData,
+  getVictoryScreenData,
+  safeExitToLevelSelect,
+  safeExitToMenu,
+  safeNextLevelFromVictory,
+} from '../src/screens.js';
 
 describe('NOTE CATCHER - Phase 1 Foundation', () => {
   describe('createInitialState()', () => {
@@ -4698,6 +4709,438 @@ describe('NOTE CATCHER - Phase 17 Advanced Animations and Visual Effects', () =>
     updateEffectsManager(vfx, game.state, 0.1, 0.016);
 
     assert.equal(game.state.currentLevel, 1);
+    assert.equal(game.state.status, 'playing');
+  });
+});
+
+describe('NOTE CATCHER - Phase 18 Professional Win, Lose and Pause Screens', () => {
+  it('1. Victory screen appears cleanly with level metadata after valid completion', () => {
+    const game = initializeGame();
+    startLevel1(game.state);
+    game.state.score = 180;
+    game.state.accuracy = 92;
+    game.state.stars = 3;
+    game.state.status = 'level-complete';
+    game.state.levelsCompleted.push(1);
+    finalizeLevelCompletion(game.state, createMockStorage());
+
+    const vm = getVictoryScreenData(game.state);
+    assert.equal(vm.visible, true);
+    assert.equal(vm.levelNumber, 1);
+    assert.equal(vm.levelName, 'Melody Garden');
+    assert.equal(vm.tag, 'LEVEL 1 COMPLETE!');
+    assert.equal(vm.heading, 'Melody Garden Cleared');
+    assert.ok(vm.completionMessage.length > 0);
+  });
+
+  it('2. Victory screen completion reward does not award or trigger twice', () => {
+    const storage = createMockStorage();
+    const game = initializeGame();
+    startLevel2(game.state);
+    game.state.score = 220;
+    game.state.accuracy = 96;
+    game.state.status = 'level-complete';
+    game.state.levelsCompleted.push(2);
+
+    finalizeLevelCompletion(game.state, storage);
+    const scoreAfterFirst = game.state.score;
+    const rewardAfterFirst = game.state.completionReward.total;
+
+    finalizeLevelCompletion(game.state, storage);
+    assert.equal(game.state.score, scoreAfterFirst);
+    assert.equal(game.state.completionReward.total, rewardAfterFirst);
+    assert.equal(game.state.completionRewardAwarded, true);
+  });
+
+  it('3. Victory screen displays the exact final score and base/bonus breakdown', () => {
+    const game = initializeGame();
+    startLevel1(game.state);
+    addScore(game.state, 100, { applyCombo: false });
+    game.state.accuracy = 90;
+    game.state.status = 'level-complete';
+    finalizeLevelCompletion(game.state, createMockStorage());
+
+    const vm = getVictoryScreenData(game.state);
+    assert.equal(vm.finalScore, game.state.score);
+    assert.equal(vm.baseScore, game.state.baseScore);
+    assert.equal(vm.bonusScore, game.state.bonusScore);
+  });
+
+  it('4. Victory screen displays accurate saved best score for the level', () => {
+    const game = initializeGame();
+    startLevel1(game.state);
+    game.state.highScores.byLevel[1] = 750;
+    game.state.score = 320;
+    game.state.status = 'level-complete';
+
+    const vm = getVictoryScreenData(game.state);
+    assert.equal(vm.bestScore, 750);
+  });
+
+  it('5. Victory screen displays accuracy percentage, highest combo, and total mistakes', () => {
+    const game = initializeGame();
+    startLevel1(game.state);
+    game.state.accuracy = 88;
+    game.state.highestCombo = 14;
+    game.state.totalMistakes = 2;
+    game.state.status = 'level-complete';
+
+    const vm = getVictoryScreenData(game.state);
+    assert.equal(vm.accuracy, 88);
+    assert.equal(vm.highestCombo, 14);
+    assert.equal(vm.totalMistakes, 2);
+  });
+
+  it('6. Victory screen displays the correct earned S/A/B/C rating', () => {
+    const game = initializeGame();
+    startLevel1(game.state);
+    game.state.accuracy = 96;
+    game.state.status = 'level-complete';
+    finalizeLevelCompletion(game.state, createMockStorage());
+    assert.equal(getVictoryScreenData(game.state).rating.grade, 'S');
+
+    game.state.accuracy = 87;
+    game.state.levelRating = null;
+    assert.equal(getVictoryScreenData(game.state).rating.grade, 'A');
+
+    game.state.accuracy = 74;
+    assert.equal(getVictoryScreenData(game.state).rating.grade, 'B');
+
+    game.state.accuracy = 55;
+    assert.equal(getVictoryScreenData(game.state).rating.grade, 'C');
+  });
+
+  it('7. Victory screen displays earned rewards and achievements unlocked during completion', () => {
+    const storage = createMockStorage();
+    const game = initializeGame();
+    startLevel1(game.state);
+    game.state.caughtNotes = 1;
+    game.state.score = 200;
+    game.state.accuracy = 100;
+    game.state.status = 'level-complete';
+    game.state.levelsCompleted.push(1);
+
+    finalizeLevelCompletion(game.state, storage);
+    const vm = getVictoryScreenData(game.state);
+    assert.ok(vm.rewardBonus > 0);
+    assert.ok(vm.achievementsUnlocked.some((a) => a.id === 'MELODY_MASTER'));
+    assert.ok(vm.achievementsUnlocked.some((a) => a.id === 'PERFECT_PERFORMANCE'));
+  });
+
+  it('8. Next Level advances only to unlocked levels and never starts a locked level', () => {
+    const game = initializeGame();
+    startLevel1(game.state);
+    game.state.status = 'level-complete';
+
+    // Without Level 1 completed, Level 2 is locked
+    const blocked = safeNextLevelFromVictory(game.state);
+    assert.equal(blocked.started, false);
+    assert.equal(game.state.currentLevel, 1);
+
+    // After Level 1 completes, Level 2 unlocks and starts safely
+    game.state.levelsCompleted.push(1);
+    const ctrl = createScreenController();
+    const vfx = createEffectsManager();
+    const allowed = ctrl.advanceNextLevel(game.state, vfx);
+    assert.equal(allowed.started, true);
+    assert.equal(game.state.currentLevel, 2);
+    assert.equal(game.state.status, 'playing');
+  });
+
+  it('9. Final Level 5 completion renders the special Final Completion Screen with real saved stats', () => {
+    const storage = createMockStorage();
+    const game = initializeGame();
+    initLevel5(game.state);
+    game.state.levelsCompleted = [1, 2, 3, 4, 5];
+    game.state.score = 1200;
+    game.state.caughtNotes = 42;
+    game.state.totalMistakes = 1;
+    game.state.accuracy = 97;
+    game.state.highestCombo = 22;
+    game.state.stars = 3;
+    game.state.finalVictory = true;
+    game.state.status = 'level-complete';
+    finalizeLevelCompletion(game.state, storage);
+
+    assert.equal(getVictoryScreenData(game.state).visible, false);
+    const finalVm = getFinalCompletionScreenData(game.state);
+    assert.equal(finalVm.visible, true);
+    assert.equal(finalVm.heading, 'THE MUSIC WORLD IS RESTORED!');
+    assert.equal(finalVm.completedLevelsCount, 5);
+    assert.equal(finalVm.totalLevels, 5);
+    assert.equal(finalVm.overallScore, game.state.score);
+    assert.equal(finalVm.collectedNotes, 42);
+    assert.equal(finalVm.rating.grade, 'S');
+    assert.ok(finalVm.achievementsEarned.some((a) => a.id === 'FINAL_SYMPHONY'));
+  });
+
+  it('10. Replay restarts the completed level while preserving saved best scores, unlocks, and achievements', () => {
+    const storage = createMockStorage();
+    const game = initializeGame();
+    startLevel2(game.state);
+    game.state.score = 410;
+    game.state.accuracy = 95;
+    game.state.status = 'level-complete';
+    game.state.levelsCompleted = [1, 2];
+    finalizeLevelCompletion(game.state, storage);
+
+    const bestBefore = game.state.highScores.byLevel[2];
+    const unlockedBefore = [...game.state.unlockedLevels];
+    const achievementsBefore = [...game.state.unlockedAchievements];
+
+    retryLevel2(game.state);
+    assert.equal(game.state.status, 'playing');
+    assert.equal(game.state.currentLevel, 2);
+    assert.equal(game.state.score, 0);
+    assert.equal(game.state.highScores.byLevel[2], bestBefore);
+    assert.deepEqual(syncUnlockedLevels(game.state), unlockedBefore);
+    assert.deepEqual(game.state.unlockedAchievements, achievementsBefore);
+  });
+
+  it('11. Game Over appears cleanly on valid failure and resists duplicate Game Over calls', () => {
+    const game = initializeGame();
+    startLevel4(game.state);
+    game.state.score = 135;
+    game.state.highestCombo = 6;
+    game.state.totalMistakes = 3;
+    game.state.accuracy = 64;
+    game.state.highScores.byLevel[4] = 500;
+
+    triggerGameOver(game.state, 'Too many asteroid hits!');
+    triggerGameOver(game.state, 'Duplicate failure should be ignored!');
+
+    const vm = getGameOverScreenData(game.state);
+    assert.equal(vm.visible, true);
+    assert.equal(vm.levelName, 'Cosmic Rhythm');
+    assert.equal(vm.heading, 'Orbit Lost');
+    assert.equal(vm.retryMessage, 'Too many asteroid hits!');
+    assert.equal(vm.finalScore, 135);
+    assert.equal(vm.bestScore, 500);
+    assert.equal(vm.highestCombo, 6);
+    assert.equal(vm.accuracy, 64);
+  });
+
+  it('12. Failing a level does NOT unlock the next level', () => {
+    const game = initializeGame();
+    startLevel1(game.state);
+    triggerGameOver(game.state, 'Time expired!');
+
+    assert.equal(isLevelUnlocked(game.state, 2), false);
+    assert.equal(game.state.levelsCompleted.includes(1), false);
+  });
+
+  it('13. Retry from Game Over restarts the failed level while keeping high scores and achievements', () => {
+    const game = initializeGame();
+    game.state.highScores.byLevel[1] = 350;
+    game.state.unlockedAchievements = ['FIRST_NOTE'];
+    startLevel1(game.state);
+    game.state.score = 80;
+    triggerGameOver(game.state, 'Out of health!');
+
+    retryLevel1(game.state);
+    assert.equal(game.state.status, 'playing');
+    assert.equal(game.state.score, 0);
+    assert.equal(game.state.isGameOver, false);
+    assert.equal(game.state.highScores.byLevel[1], 350);
+    assert.deepEqual(game.state.unlockedAchievements, ['FIRST_NOTE']);
+  });
+
+  it('14. Pause controller opens Pause Screen cleanly and exposes level, score, and difficulty', () => {
+    const game = initializeGame();
+    const ctrl = createScreenController();
+    const vfx = createEffectsManager();
+    setDifficulty(game.state, 'hard');
+    startLevel2(game.state);
+    game.state.score = 245;
+
+    assert.equal(ctrl.pause(game.state, vfx), true);
+    assert.equal(ctrl.pause(game.state, vfx), false); // prevents duplicate pause
+
+    const pauseVm = getPauseScreenData(game.state, ctrl.confirmRestartPending);
+    assert.equal(pauseVm.visible, true);
+    assert.equal(pauseVm.tag, 'PAUSED');
+    assert.equal(pauseVm.levelName, 'Neon Beat City');
+    assert.equal(pauseVm.currentScore, 245);
+    assert.equal(pauseVm.difficulty, 'HARD');
+  });
+
+  it('15. Escape / Pause shortcut toggles cleanly between paused and playing states', () => {
+    const game = initializeGame();
+    const ctrl = createScreenController();
+    startLevel1(game.state);
+
+    assert.equal(ctrl.togglePause(game.state), true);
+    assert.equal(game.state.status, 'paused');
+
+    assert.equal(ctrl.togglePause(game.state), true);
+    assert.equal(game.state.status, 'playing');
+  });
+
+  it('16. Gameplay timers freeze completely while paused', () => {
+    const game = initializeGame();
+    const ctrl = createScreenController();
+    startLevel1(game.state);
+    const timerBeforePause = game.state.levelTimer;
+    const elapsedBeforePause = game.state.timer;
+
+    ctrl.pause(game.state);
+    updateLevel1(game.state, { left: false, right: false }, 2.5, 540);
+    assert.equal(game.state.levelTimer, timerBeforePause);
+    assert.equal(game.state.timer, elapsedBeforePause);
+  });
+
+  it('17. Active musical notes stop moving completely while paused', () => {
+    const game = initializeGame();
+    const ctrl = createScreenController();
+    startLevel1(game.state);
+    spawnLevel1Note(game.state);
+    const noteBefore = { x: game.state.activeNotes[0].x, y: game.state.activeNotes[0].y };
+
+    ctrl.pause(game.state);
+    updateLevel1(game.state, { left: true, right: false }, 1.5, 540);
+
+    assert.equal(game.state.activeNotes[0].x, noteBefore.x);
+    assert.equal(game.state.activeNotes[0].y, noteBefore.y);
+  });
+
+  it('18. Resume restores exact score, health, combo, timer, and notes from before pausing', () => {
+    const game = initializeGame();
+    const ctrl = createScreenController();
+    startLevel1(game.state);
+    spawnLevel1Note(game.state);
+    game.state.score = 190;
+    game.state.currentHealth = 2;
+    game.state.currentCombo = 7;
+    game.state.levelTimer = 64.5;
+    const snapshotY = game.state.activeNotes[0].y;
+
+    ctrl.pause(game.state);
+    ctrl.resume(game.state);
+
+    assert.equal(game.state.status, 'playing');
+    assert.equal(game.state.isPaused, false);
+    assert.equal(game.state.score, 190);
+    assert.equal(game.state.currentHealth, 2);
+    assert.equal(game.state.currentCombo, 7);
+    assert.equal(game.state.levelTimer, 64.5);
+    assert.equal(game.state.activeNotes[0].y, snapshotY);
+  });
+
+  it('19. Pause Restart Level confirmation requires confirmation before resetting the run', () => {
+    const game = initializeGame();
+    const ctrl = createScreenController();
+    startLevel1(game.state);
+    game.state.score = 140;
+    ctrl.pause(game.state);
+
+    // Without confirmation pending, confirmRestart must refuse to restart
+    assert.equal(ctrl.confirmRestart(game.state, retryLevel1), false);
+    assert.equal(game.state.score, 140);
+
+    // Request confirmation, then cancel -> stays paused with score intact
+    assert.equal(ctrl.requestRestartConfirm(game.state), true);
+    assert.equal(getPauseScreenData(game.state, ctrl.confirmRestartPending).confirmRestartPending, true);
+    ctrl.cancelRestartConfirm();
+    assert.equal(ctrl.confirmRestartPending, false);
+    assert.equal(game.state.status, 'paused');
+
+    // Request confirmation, then confirm -> restarts cleanly
+    ctrl.requestRestartConfirm(game.state);
+    assert.equal(ctrl.confirmRestart(game.state, retryLevel1), true);
+    assert.equal(game.state.status, 'playing');
+    assert.equal(game.state.score, 0);
+    assert.equal(ctrl.confirmRestartPending, false);
+  });
+
+  it('20. Audio settings and pauseAudio state integrate cleanly across pause and resume', () => {
+    const game = initializeGame();
+    const ctrl = createScreenController();
+    const storage = createMockStorage();
+    setMusicVolume(0.45, game.state, storage);
+    setSoundVolume(0.6, game.state, storage);
+    startLevel1(game.state);
+
+    ctrl.pause(game.state);
+    assert.equal(game.state.audioPaused, true);
+    assert.equal(game.state.musicVolume, 0.45);
+    assert.equal(game.state.soundEffectsVolume, 0.6);
+
+    ctrl.resume(game.state);
+    assert.equal(game.state.audioPaused, false);
+    assert.equal(game.state.musicVolume, 0.45);
+    assert.equal(game.state.soundEffectsVolume, 0.6);
+  });
+
+  it('21. Level Selection navigation from Pause or Victory preserves progress without marking unfinished level complete', () => {
+    const game = initializeGame();
+    const ctrl = createScreenController();
+    game.state.levelsCompleted = [1];
+    syncUnlockedLevels(game.state);
+
+    startLevel2(game.state);
+    ctrl.pause(game.state);
+    assert.equal(ctrl.navigateToLevelSelect(game.state), true);
+
+    assert.equal(game.state.status, 'level-select');
+    assert.equal(game.state.isPaused, false);
+    assert.equal(game.state.levelsCompleted.includes(2), false);
+    assert.equal(isLevelUnlocked(game.state, 3), false);
+  });
+
+  it('22. Main Menu navigation from Pause or Game Over exits safely without falsifying completion', () => {
+    const game = initializeGame();
+    const ctrl = createScreenController();
+    startLevel1(game.state);
+    ctrl.pause(game.state);
+
+    assert.equal(ctrl.navigateToMenu(game.state), true);
+    assert.equal(game.state.status, 'menu');
+    assert.equal(game.state.isPaused, false);
+    assert.equal(game.state.activeNotes.length, 0);
+    assert.equal(game.state.levelsCompleted.includes(1), false);
+  });
+
+  it('23. Saved progress, high scores, and unlocked achievements remain intact across screens', () => {
+    const storage = createMockStorage();
+    const game = initializeGame();
+    startLevel1(game.state);
+    game.state.score = 260;
+    game.state.accuracy = 96;
+    game.state.caughtNotes = 5;
+    game.state.levelsCompleted = [1];
+    game.state.status = 'level-complete';
+    finalizeLevelCompletion(game.state, storage);
+
+    const savedScore = game.state.highScores.byLevel[1];
+    const savedAchievements = [...game.state.unlockedAchievements];
+
+    safeExitToLevelSelect(game.state);
+    safeExitToMenu(game.state);
+
+    const reloaded = initializeGame();
+    applySavedProgress(reloaded.state, storage);
+    reloaded.state.highScores = loadHighScores(storage);
+    reloaded.state.unlockedAchievements = loadUnlockedAchievements(storage);
+
+    assert.equal(reloaded.state.highScores.byLevel[1], savedScore);
+    assert.deepEqual(reloaded.state.unlockedAchievements, savedAchievements);
+    assert.equal(isLevelUnlocked(reloaded.state, 2), true);
+  });
+
+  it('24. Repeated pause/resume cycles and Phase 1-17 systems remain rock-solid', () => {
+    const game = initializeGame();
+    const ctrl = createScreenController();
+    const hud = createHudPresenter();
+    startLevel3(game.state);
+
+    for (let i = 0; i < 4; i += 1) {
+      assert.equal(ctrl.pause(game.state), true);
+      assert.equal(hud.render(game.state, {}).top.status, 'paused');
+      assert.equal(ctrl.resume(game.state), true);
+      assert.equal(hud.render(game.state, {}).top.status, 'playing');
+    }
+
+    assert.equal(game.state.currentLevel, 3);
     assert.equal(game.state.status, 'playing');
   });
 });
