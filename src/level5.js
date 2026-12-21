@@ -706,8 +706,7 @@ export function submitFinalMemoryNote(state, pitch, randomFn = Math.random) {
     recordCorrectCatch(state, config.pointsPerNote);
 
     if (state.memoryProgress >= state.memorySequence.length) {
-      state.score += config.completionBonus;
-      state.finalScore = state.score;
+      addScore(state, config.completionBonus, { applyCombo: false, isPureBonus: true });
       state.stageScores[3] = (state.stageScores[3] || 0) + config.completionBonus;
       state.accuracy = calculateAccuracy(
         state.correctCatches,

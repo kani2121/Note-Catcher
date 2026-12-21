@@ -2114,7 +2114,7 @@ function renderMemorySlots(state, elements) {
     return;
   }
 
-  const key = `${state.memoryRound}:${state.memoryPreviewActive}:${state.previewStepIndex}:${state.memoryProgress}:${state.memorySequence.join(',')}`;
+  const key = `${state.currentLevel}:${state.finalStage}:${state.memoryRound}:${state.memoryPreviewActive}:${state.memoryInputActive}:${state.previewStepIndex}:${state.memoryProgress}:${state.memorySequence.join(',')}`;
   if (elements.memorySlots.dataset.renderKey === key) {
     return;
   }
@@ -3091,6 +3091,15 @@ function bootstrap() {
         playSoundEffect(res.stageCompleted ? 'round-complete' : 'catch', game.state, { pitch });
         emitParticles(vfx, BASE_WIDTH / 2, 295, '#ffd166', { count: 10, shape: 'star' });
         triggerPlayerAnimation(vfx, 'catch');
+        if (res.stageCompleted) {
+          spawnTimer = 0;
+          emitShockwaveRing(vfx, BASE_WIDTH / 2, 240, '#ffd166', 86);
+          startLevelTransition(
+            vfx,
+            `FINAL STAGE ${game.state.finalStage}`,
+            getFinalStageConfig(game.state.finalStage).title || ''
+          );
+        }
       } else if (game.state.status === 'level-failed') {
         stopAllAudio(game.state);
         playSoundEffect('fail', game.state);
@@ -3132,7 +3141,7 @@ function bootstrap() {
     }
     emitHealthFeedback(prevHealth, prevLowHealth);
     syncAndNotifyAchievements();
-    renderUI(game.state, elements, selectedWorld);
+    renderUI(game.state, elements, selectedWorld, screenCtrl);
   };
 
   const startSelectedWorld = () => {
@@ -3328,8 +3337,8 @@ function bootstrap() {
 
   const emitCaughtNoteFeedback = (events) => {
     if (events.caughtType && events.caughtPos) {
-      playSoundEffect(events.caughtType, game.state.soundEnabled);
-      const popupLabel =
+      playSoundEffect(events.caughtType, game.state);
+      const fallbackLabel =
         events.caughtType === 'bonus'
           ? '+50 BONUS!'
           : events.caughtType === 'slow-motion'
@@ -3337,18 +3346,23 @@ function bootstrap() {
             : events.caughtType === 'shield'
               ? 'SHIELD ON!'
               : events.caughtType === 'mystery'
-                ? game.state.lastPowerUpMessage || 'MYSTERY!'
+                ? game.state.recentPowerUpMessage || 'MYSTERY!'
                 : '';
+      const popupLabel = events.popupText || fallbackLabel;
+      const fxType =
+        popupLabel.includes('MYSTERY') || popupLabel.startsWith('Mystery')
+          ? 'mystery'
+          : events.caughtType;
       emitNoteCollectionEffect(
         vfx,
-        { type: events.caughtType, color: events.caughtPos.color },
+        { type: fxType, color: events.popupColor || events.caughtPos.color },
         events.caughtPos.x,
         events.caughtPos.y,
         popupLabel
       );
     }
     if (events.shieldBlocked) {
-      playSoundEffect('shield-block', game.state.soundEnabled);
+      playSoundEffect('shield-block', game.state);
       const px = game.state.player.x + game.state.player.width / 2;
       const py = game.state.player.y - 10;
       emitShockwaveRing(vfx, px, py + 12, '#4ade80', 68);
@@ -3608,9 +3622,9 @@ function bootstrap() {
     ) {
       if (dir === 'left' || dir === 'right') {
         switchLane(game.state, dir === 'left' ? -1 : 1);
-        triggerLanePulse(vfx, game.state.playerLane ?? 0);
+        triggerLanePulse(vfx, game.state.activeLane ?? 0);
         if (game.state.currentLevel === 5) {
-          playSoundEffect('lane-switch', game.state.soundEnabled);
+          playSoundEffect('lane-switch', game.state);
         }
         syncHudValues(game.state, elements);
       }
@@ -3651,7 +3665,7 @@ function bootstrap() {
           (game.state.currentLevel === 5 && game.state.finalStage === 2))
       ) {
         switchLane(game.state, -1);
-        triggerLanePulse(vfx, game.state.playerLane ?? 0);
+        triggerLanePulse(vfx, game.state.activeLane ?? 0);
         syncHudValues(game.state, elements);
       }
     }
@@ -3669,7 +3683,7 @@ function bootstrap() {
           (game.state.currentLevel === 5 && game.state.finalStage === 2))
       ) {
         switchLane(game.state, 1);
-        triggerLanePulse(vfx, game.state.playerLane ?? 0);
+        triggerLanePulse(vfx, game.state.activeLane ?? 0);
         syncHudValues(game.state, elements);
       }
     }
@@ -3722,8 +3736,8 @@ function bootstrap() {
     if (game.state.status === 'playing') {
       const previousStatus = game.state.status;
       const previousStage = game.state.finalStage;
-      const prevPowerMsg = game.state.recentPowerUpMessage || game.state.lastPowerUpMessage;
-      const prevPowerTimer = game.state.recentPowerUpTimer || game.state.lastPowerUpTimer;
+      const prevPowerMsg = game.state.recentPowerUpMessage || '';
+      const prevPowerTimer = game.state.recentPowerUpTimer || 0;
       const prevCorrect = game.state.correctCatches;
       const prevIncorrect = game.state.incorrectCatches;
       const prevMissed = game.state.missedNotes;
@@ -3884,7 +3898,7 @@ function bootstrap() {
         } else if (game.state.incorrectCatches > prevIncorrect) {
           playSoundEffect('wrong', game.state);
           triggerPlayerAnimation(vfx, 'mistake');
-        } else if (game.state.correctCatches > prevCorrect && game.state.lastPowerUpTimer <= prevPowerTimer) {
+        } else if (game.state.correctCatches > prevCorrect && (game.state.recentPowerUpTimer || 0) <= prevPowerTimer) {
           playSoundEffect('catch', game.state);
           emitParticles(vfx, px, py, '#38f2e5', { count: 7, shape: 'circle' });
           triggerPlayerAnimation(vfx, 'catch');
@@ -3896,8 +3910,8 @@ function bootstrap() {
         triggerPlayerAnimation(vfx, 'mistake');
       }
 
-      const powerMsg = game.state.recentPowerUpMessage || game.state.lastPowerUpMessage || '';
-      const powerTimer = game.state.recentPowerUpTimer || game.state.lastPowerUpTimer || 0;
+      const powerMsg = game.state.recentPowerUpMessage || '';
+      const powerTimer = game.state.recentPowerUpTimer || 0;
       if (
         (game.state.currentLevel === 1 || game.state.currentLevel === 2) &&
         powerTimer > 0 &&
@@ -3908,21 +3922,22 @@ function bootstrap() {
         const msg = powerMsg;
         const soundName = msg.includes('Blocked')
           ? 'shield-block'
-          : msg.includes('Slow-Mo')
+          : msg.includes('Slow Motion') || msg.includes('Slow-Mo')
             ? 'slow-motion'
-            : msg.includes('Shield')
-              ? 'shield'
-              : msg.includes('Mystery')
-                ? 'mystery'
-                : 'bonus';
-        playSoundEffect(soundName, game.state);
-        const noteKind = msg.includes('Slow-Mo')
-          ? 'slow-motion'
-          : msg.includes('Shield')
-            ? 'shield'
             : msg.includes('Mystery')
               ? 'mystery'
-              : 'bonus';
+              : msg.includes('Shield')
+                ? 'shield'
+                : 'bonus';
+        playSoundEffect(soundName, game.state);
+        const noteKind =
+          msg.includes('Mystery')
+            ? 'mystery'
+            : msg.includes('Slow Motion') || msg.includes('Slow-Mo')
+              ? 'slow-motion'
+              : msg.includes('Shield')
+                ? 'shield'
+                : 'bonus';
         if (msg.includes('Blocked')) {
           emitScorePopupEffect(vfx, px, py, msg, '#4ade80', 1.1);
           emitShockwaveRing(vfx, px, py + 12, '#4ade80', 68);

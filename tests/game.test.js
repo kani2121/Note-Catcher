@@ -1,5 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 
 import { createInitialState } from '../src/state.js';
 import {
@@ -5142,5 +5144,291 @@ describe('NOTE CATCHER - Phase 18 Professional Win, Lose and Pause Screens', () 
 
     assert.equal(game.state.currentLevel, 3);
     assert.equal(game.state.status, 'playing');
+  });
+});
+
+describe('NOTE CATCHER - Phase 19 Complete Game Testing & Bug-Fix Regressions', () => {
+  it('1. DOM integrity: every document.getElementById in game.js exists in index.html', () => {
+    const rootDir = path.resolve(process.cwd());
+    const html = fs.readFileSync(path.join(rootDir, 'index.html'), 'utf8');
+    const js = fs.readFileSync(path.join(rootDir, 'game.js'), 'utf8');
+    const matches = [...js.matchAll(/getElementById\(['"]([^'"]+)['"]\)/g)].map((m) => m[1]);
+    assert.ok(matches.length >= 60);
+    for (const id of matches) {
+      assert.ok(
+        html.includes(`id="${id}"`) || html.includes(`id='${id}'`),
+        `Expected index.html to contain element id="${id}"`
+      );
+    }
+  });
+
+  it('2. Bug Fix Regression: game.js uses recentPowerUpTimer and activeLane (no stale playerLane/lastPowerUpTimer)', () => {
+    const rootDir = path.resolve(process.cwd());
+    const js = fs.readFileSync(path.join(rootDir, 'game.js'), 'utf8');
+    assert.equal(js.includes('playerLane'), false);
+    assert.equal(js.includes('lastPowerUpTimer'), false);
+    assert.ok(js.includes('game.state.activeLane'));
+    assert.ok(js.includes('game.state.recentPowerUpTimer'));
+  });
+
+  it('3. Bug Fix Regression: Level 5 Stage 3 completion syncs score, currentScore, and bonusScore identically', () => {
+    const game = initializeGame();
+    initLevel5(game.state);
+    startFinalPerformance(game.state, () => 0.1);
+    advanceFinalStage(game.state, 2, () => 0.1);
+    advanceFinalStage(game.state, 3, () => 0.1);
+    game.state.memoryPreviewActive = false;
+    game.state.memoryInputActive = true;
+
+    const seq = [...game.state.memorySequence];
+    for (const pitch of seq) {
+      submitFinalMemoryNote(game.state, pitch, () => 0.1);
+    }
+
+    assert.equal(game.state.finalStage, 4);
+    assert.equal(game.state.score, game.state.currentScore);
+    assert.equal(game.state.score, game.state.finalScore);
+    assert.equal(game.state.baseScore + game.state.bonusScore, game.state.score);
+  });
+
+  it('4. Flow A: Menu -> Level Selection -> Level 1 Play -> Victory -> Level 2 Unlocked & Started', () => {
+    const storage = createMockStorage();
+    const game = initializeGame();
+    const ctrl = createScreenController();
+
+    openLevelSelect(game.state);
+    assert.equal(canStartLevel(game.state, 1).allowed, true);
+    assert.equal(canStartLevel(game.state, 2).allowed, false);
+
+    startLevel1(game.state, () => 0.15);
+    assert.equal(game.state.status, 'playing');
+
+    for (let r = 1; r <= 3; r += 1) {
+      const seq = [...game.state.targetSequence];
+      for (const pitch of seq) {
+        const cx = game.state.player.catcher.x + 8;
+        const cy = game.state.player.catcher.y + 2;
+        spawnLevel1Note(game.state, { type: 'normal', pitch, x: cx, y: cy });
+        updateLevel1(game.state, 0.016, 540, () => 0.15);
+      }
+    }
+
+    assert.equal(game.state.status, 'level-complete');
+    finalizeLevelCompletion(game.state, storage);
+    const victoryVm = getVictoryScreenData(game.state);
+    assert.equal(victoryVm.visible, true);
+    assert.equal(victoryVm.nextLevelUnlocked, true);
+
+    const nextRes = ctrl.advanceNextLevel(game.state);
+    assert.equal(nextRes.started, true);
+    assert.equal(game.state.currentLevel, 2);
+    assert.equal(game.state.status, 'playing');
+  });
+
+  it('5. Flow B & C: Replay after Victory and Retry after Game Over preserve high scores and unlocks', () => {
+    const storage = createMockStorage();
+    const game = initializeGame();
+    startLevel1(game.state, () => 0.1);
+    game.state.score = 320;
+    game.state.accuracy = 95;
+    game.state.levelsCompleted = [1];
+    game.state.status = 'level-complete';
+    finalizeLevelCompletion(game.state, storage);
+
+    const savedBest = game.state.highScores.byLevel[1];
+    retryLevel1(game.state);
+    assert.equal(game.state.score, 0);
+    assert.equal(game.state.highScores.byLevel[1], savedBest);
+    assert.equal(isLevelUnlocked(game.state, 2), true);
+
+    triggerGameOver(game.state, 'Simulated failure');
+    const failVm = getGameOverScreenData(game.state);
+    assert.equal(failVm.bestScore, savedBest);
+    retryLevel1(game.state);
+    assert.equal(game.state.status, 'playing');
+    assert.equal(game.state.highScores.byLevel[1], savedBest);
+  });
+
+  it('6. Flow D & E: Pause freezes timer & notes, Resume continues, Level Select exit does not complete unfinished level', () => {
+    const game = initializeGame();
+    const ctrl = createScreenController();
+    startLevel4(game.state);
+    spawnLevel4Note(game.state, { pathIndex: 0, pathProgress: 0.25 });
+
+    const notePosBefore = { x: game.state.activeNotes[0].x, y: game.state.activeNotes[0].y };
+    const timerBefore = game.state.levelTimer;
+
+    ctrl.pause(game.state);
+    updateLevel4(game.state, { left: true }, 1.25, 540);
+    assert.equal(game.state.levelTimer, timerBefore);
+    assert.equal(game.state.activeNotes[0].x, notePosBefore.x);
+    assert.equal(game.state.activeNotes[0].y, notePosBefore.y);
+
+    ctrl.resume(game.state);
+    assert.equal(game.state.status, 'playing');
+    updateLevel4(game.state, {}, 0.2, 540);
+    assert.ok(game.state.levelTimer < timerBefore);
+
+    ctrl.pause(game.state);
+    ctrl.navigateToLevelSelect(game.state);
+    assert.equal(game.state.status, 'level-select');
+    assert.equal(game.state.levelsCompleted.includes(4), false);
+  });
+
+  it('7. Flow F: End-to-End Level 5 Stages 1..4 + Final Melody -> Final Completion Screen', () => {
+    const storage = createMockStorage();
+    const game = initializeGame();
+    game.state.levelsCompleted = [1, 2, 3, 4];
+    initLevel5(game.state);
+    startFinalPerformance(game.state, () => 0.1);
+
+    // Stage 1: sequence
+    for (const pitch of [...game.state.targetSequence]) {
+      spawnFinalStageNote(game.state, {
+        type: 'normal',
+        pitch,
+        x: game.state.player.catcher.x + 6,
+        y: game.state.player.catcher.y + 2,
+      });
+      updateLevel5(game.state, {}, 0.016, 540, () => 0.1);
+    }
+    assert.equal(game.state.finalStage, 2);
+
+    // Stage 2: lanes
+    const s2Target = game.state.stageRequired;
+    for (let i = 0; i < s2Target; i += 1) {
+      spawnFinalStageNote(game.state, {
+        type: 'normal',
+        lane: game.state.activeLane,
+        y: game.state.player.catcher.y + 2,
+      });
+      updateLevel5(game.state, {}, 0.016, 540, () => 0.1);
+    }
+    assert.equal(game.state.finalStage, 3);
+
+    // Stage 3: memory
+    game.state.memoryPreviewActive = false;
+    game.state.memoryInputActive = true;
+    for (const pitch of [...game.state.memorySequence]) {
+      submitFinalMemoryNote(game.state, pitch, () => 0.1);
+    }
+    assert.equal(game.state.finalStage, 4);
+
+    // Stage 4: cosmic curved paths
+    const s4Target = game.state.stageRequired;
+    for (let i = 0; i < s4Target; i += 1) {
+      const n = spawnFinalStageNote(game.state, { type: 'normal', pathIndex: 0 });
+      n.manualOverride = true;
+      n.x = game.state.player.catcher.x + 6;
+      n.y = game.state.player.catcher.y + 2;
+      updateLevel5(game.state, {}, 0.016, 540, () => 0.1);
+    }
+    assert.equal(game.state.finalStage, 5);
+
+    // Final Boss Melody (Stage 5)
+    for (const pitch of [...game.state.finalMelody]) {
+      spawnFinalStageNote(game.state, {
+        type: 'golden',
+        pitch,
+        x: game.state.player.catcher.x + 6,
+        y: game.state.player.catcher.y + 2,
+      });
+      updateLevel5(game.state, {}, 0.016, 540, () => 0.1);
+    }
+
+    finalizeLevelCompletion(game.state, storage);
+    assert.equal(game.state.status, 'level-complete');
+    assert.equal(game.state.finalVictory, true);
+    assert.equal(game.state.score, game.state.currentScore);
+    assert.equal(game.state.baseScore + game.state.bonusScore, game.state.score);
+
+    const finalVm = getFinalCompletionScreenData(game.state);
+    assert.equal(finalVm.visible, true);
+    assert.equal(finalVm.completedLevelsCount, 5);
+    assert.equal(finalVm.heading, 'THE MUSIC WORLD IS RESTORED!');
+  });
+
+  it('8. All 5 Note Types verify exact score, duration, shield, and mystery integration', () => {
+    const game = initializeGame();
+    startLevel2(game.state);
+
+    // Normal (+10)
+    const normal = createNote({ type: 'normal', lane: 1 });
+    collectNote(game.state, normal);
+    assert.equal(game.state.score, 10);
+
+    // Bonus (+50, no duplicate)
+    const bonus = createNote({ type: 'bonus', lane: 1 });
+    collectNote(game.state, bonus);
+    assert.equal(collectNote(game.state, bonus), false);
+    assert.equal(game.state.score, 60);
+
+    // Slow-Motion (5s, restores base speed, global timer unscaled)
+    const slowMo = createNote({ type: 'slow-motion', lane: 1 });
+    const movingNote = spawnLevel2Note(game.state, { lane: 1, type: 'normal', speed: 200 });
+    const origSpeed = movingNote.baseSpeed;
+    collectNote(game.state, slowMo);
+    assert.equal(game.state.slowMotionActive, true);
+    assert.equal(game.state.slowMotionTimer, SLOW_MOTION_DURATION);
+    assert.equal(movingNote.speed, origSpeed * SLOW_MOTION_FACTOR);
+
+    const timeBefore = game.state.levelTimer;
+    updateLevel2(game.state, 5.1, 540);
+    assert.equal(game.state.slowMotionActive, false);
+    assert.equal(movingNote.speed, origSpeed);
+    assert.ok(Math.abs((timeBefore - game.state.levelTimer) - 5.1) < 0.01);
+
+    // Shield (blocks 1 mistake, no stacking)
+    const shield1 = createNote({ type: 'shield', lane: 1 });
+    const shield2 = createNote({ type: 'shield', lane: 1 });
+    collectNote(game.state, shield1);
+    assert.equal(game.state.shieldActive, true);
+    assert.equal(activateShield(game.state), false);
+    collectNote(game.state, shield2);
+    const hpBefore = game.state.currentHealth;
+    const blockRes = registerMistake(game.state, { kind: 'red-hazard' });
+    assert.equal(blockRes.protectedByShield, true);
+    assert.equal(game.state.currentHealth, hpBefore);
+    assert.equal(game.state.shieldActive, false);
+
+    // Mystery (exactly 1 effect: bonus-30)
+    const mystery = createNote({ type: 'mystery', lane: 1 });
+    const scoreBeforeMystery = game.state.score;
+    collectNote(game.state, mystery, () => 0.1);
+    assert.equal(game.state.score, scoreBeforeMystery + 30);
+    assert.equal(game.state.shieldActive, false);
+    assert.equal(game.state.slowMotionActive, false);
+  });
+
+  it('9. Audio, Rhythm, Effects, and Persistent Save/Restore hold under rapid transitions', () => {
+    resetAudioManagerForTests();
+    const storage = createMockStorage();
+    const vfx = createEffectsManager({ reducedEffects: false });
+    const game = initializeGame();
+    const harness = createMockAudioHarness();
+    initializeAudio(game.state, { AudioContextClass: harness.AudioContext, storage });
+
+    setMusicVolume(0.55, game.state, storage);
+    setSoundVolume(0.75, game.state, storage);
+    setReducedEffects(vfx, true, storage);
+
+    for (let lvl = 1; lvl <= 5; lvl += 1) {
+      playBackgroundMusic(lvl, game.state);
+      assert.equal(game.state.currentMusicTrack, LEVEL_MUSIC_TRACKS[lvl].id);
+    }
+    pauseBackgroundMusic(game.state);
+    assert.equal(game.state.audioPaused, true);
+    resumeBackgroundMusic(game.state);
+    assert.equal(game.state.audioPaused, false);
+    stopAllAudio(game.state);
+
+    // Corrupted storage recovery
+    const brokenStorage = {
+      getItem: () => '{INVALID_JSON',
+      setItem: () => true,
+    };
+    const safeProgress = loadProgress(brokenStorage);
+    assert.deepEqual(safeProgress.unlockedLevels, [1]);
+    assert.equal(loadReducedEffectsSetting(storage), true);
   });
 });
