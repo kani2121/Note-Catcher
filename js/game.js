@@ -1,4 +1,5 @@
 import { GameMode, createInitialState, resetStateForPlay, setGameMode } from './state.js';
+import { getLevelConfig } from './levels.js';
 import { createInputController } from './input.js';
 import { drawFrame, resizeCanvas } from './renderer.js';
 import { NoteState, pruneStaleNotes, resetNoteIdCounter } from './note.js';
@@ -193,9 +194,19 @@ export function createGameApp(elements) {
   }
 
   function start() {
+    const levelConfig = getLevelConfig(1);
     resetNoteIdCounter();
-    resetStateForPlay(state);
-    state.spawner = createSpawnerState();
+    resetStateForPlay(state, {
+      targetScore: levelConfig.targetScore,
+      initialLives: levelConfig.initialLives,
+    });
+    state.spawner = createSpawnerState({
+      difficulty: 'beginner',
+      bpm: levelConfig.bpm,
+      beatsPerSpawn: levelConfig.beatsPerSpawn,
+      baseSpeed: levelConfig.baseSpeed,
+      patterns: levelConfig.patterns,
+    });
     state.scoring = createScoringState();
     inputController.reset();
     syncUI();

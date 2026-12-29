@@ -1,3 +1,5 @@
+import { getLevelConfig } from './levels.js';
+
 export const GameMode = Object.freeze({
   MENU: 'menu',
   PLAYING: 'playing',
@@ -35,7 +37,7 @@ export const LANE_COLORS = Object.freeze([
   '#f472b6', // Lane 4 - pink
 ]);
 
-export function createArenaLanes(playfield, count = 4) {
+export function createArenaLanes(playfield, count = 4, colors = LANE_COLORS) {
   const laneWidth = playfield.width / count;
   const catchY = playfield.bottom - 34;
 
@@ -50,23 +52,25 @@ export function createArenaLanes(playfield, count = 4) {
       centerX: left + laneWidth / 2,
       width: laneWidth,
       catchY,
-      color: LANE_COLORS[index % LANE_COLORS.length],
+      color: colors[index % colors.length],
     };
   });
 }
 
 export function createInitialState(config = {}) {
+  const levelConfig = getLevelConfig(config.level ?? 1);
   const width = config.width ?? LOGICAL_WIDTH;
   const height = config.height ?? LOGICAL_HEIGHT;
-  const targetScore = config.targetScore ?? 20;
-  const initialLives = config.initialLives ?? 3;
+  const targetScore = config.targetScore ?? levelConfig.targetScore;
+  const initialLives = config.initialLives ?? levelConfig.initialLives;
   const playfield = createPlayfield(width, height);
-  const lanes = createArenaLanes(playfield, config.laneCount ?? 4);
+  const lanes = createArenaLanes(playfield, config.laneCount ?? 4, levelConfig.laneColors);
   const catchY = playfield.bottom - 34;
 
   return {
     mode: GameMode.MENU,
-    level: config.level ?? 1,
+    level: levelConfig.id,
+    levelName: levelConfig.name,
     width,
     height,
     hudHeight: HUD_HEIGHT,

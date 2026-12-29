@@ -26,30 +26,46 @@ export function clearCanvas(ctx, width, height) {
 }
 
 export function drawBackground(ctx, width, height, elapsedTime) {
+  // The Melody Garden atmospheric twilight backdrop
   const gradient = ctx.createLinearGradient(0, 0, 0, height);
-  gradient.addColorStop(0, '#090e1d');
-  gradient.addColorStop(0.55, '#111a33');
-  gradient.addColorStop(1, '#182442');
+  gradient.addColorStop(0, '#071b18');
+  gradient.addColorStop(0.55, '#0f2b27');
+  gradient.addColorStop(1, '#163532');
   ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, width, height);
 
-  // Soft ambient glow behind the playfield center
+  // Soft golden-emerald ambient garden glow
   const glow = ctx.createRadialGradient(
     width / 2,
-    height * 0.48,
+    height * 0.45,
     40,
     width / 2,
-    height * 0.48,
+    height * 0.45,
     width * 0.55
   );
-  glow.addColorStop(0, 'rgba(56, 189, 248, 0.12)');
-  glow.addColorStop(1, 'rgba(56, 189, 248, 0)');
+  glow.addColorStop(0, 'rgba(52, 211, 153, 0.14)');
+  glow.addColorStop(1, 'rgba(52, 211, 153, 0)');
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, width, height);
 
+  // Subtle floating garden fireflies
+  ctx.save();
+  for (let i = 0; i < 8; i += 1) {
+    const x = ((i * 137) % width) + Math.sin(elapsedTime * 0.6 + i) * 18;
+    const y = ((i * 89) % height) + Math.cos(elapsedTime * 0.5 + i * 1.4) * 12;
+    const pulse = 0.25 + 0.25 * Math.sin(elapsedTime * 2 + i);
+    ctx.fillStyle = i % 2 === 0
+      ? `rgba(251, 191, 36, ${pulse})`
+      : `rgba(52, 211, 153, ${pulse})`;
+    ctx.beginPath();
+    ctx.arc(x, y, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+
   // Subtle horizontal musical staff lines inside the playfield
   ctx.save();
-  ctx.strokeStyle = 'rgba(148, 163, 184, 0.08)';
+  ctx.strokeStyle = 'rgba(167, 243, 208, 0.08)';
   ctx.lineWidth = 1;
   const lineGap = 48;
   const offset = (elapsedTime * 12) % lineGap;
@@ -184,19 +200,19 @@ export function drawPlayfield(ctx, playfield, lanes = [], level = 1, activeLane 
   ctx.setLineDash([]);
 
   // Subtle level badge in the top-left corner of the arena
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
-  ctx.strokeStyle = 'rgba(56, 189, 248, 0.4)';
+  ctx.fillStyle = 'rgba(7, 27, 24, 0.82)';
+  ctx.strokeStyle = 'rgba(52, 211, 153, 0.5)';
   ctx.lineWidth = 1;
   ctx.beginPath();
-  ctx.roundRect(left + 12, top + 16, 78, 22, 11);
+  ctx.roundRect(left + 12, top + 16, 196, 22, 11);
   ctx.fill();
   ctx.stroke();
 
-  ctx.fillStyle = '#e2e8f0';
+  ctx.fillStyle = '#d1fae5';
   ctx.font = '700 11px system-ui, -apple-system, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(`LEVEL ${level}`, left + 51, top + 27);
+  ctx.fillText(`LEVEL ${level} · MELODY GARDEN`, left + 110, top + 27);
 
   ctx.restore();
 
