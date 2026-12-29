@@ -273,33 +273,53 @@ export function drawNotes(ctx, notes = [], lanes = []) {
   for (let i = 0; i < notes.length; i += 1) {
     const note = notes[i];
     const lane = lanes[note.lane];
-    const baseColor = note.isHazard
-      ? '#ef4444'
-      : note.type === 'bonus'
-        ? '#fbbf24'
-        : note.type === 'fast'
-          ? '#fb7185'
-          : lane?.color ?? '#38bdf8';
+    const baseColor = note.isBomb
+      ? '#111827'
+      : note.isHazard
+        ? '#ef4444'
+        : note.type === 'bonus'
+          ? '#fbbf24'
+          : note.type === 'fast'
+            ? '#fb7185'
+            : lane?.color ?? '#38bdf8';
 
     ctx.save();
     ctx.fillStyle = baseColor;
-    ctx.shadowColor = baseColor;
-    ctx.shadowBlur = note.type === 'bonus' ? 16 : 10;
+    ctx.shadowColor = note.isBomb ? '#ef4444' : baseColor;
+    ctx.shadowBlur = note.isBomb ? 18 : note.type === 'bonus' ? 16 : 10;
     ctx.beginPath();
     ctx.arc(note.x, note.y, note.radius, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.shadowBlur = 0;
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
+    ctx.lineWidth = note.isBomb ? 3 : 2;
+    ctx.strokeStyle = note.isBomb ? '#ef4444' : 'rgba(255, 255, 255, 0.75)';
     ctx.stroke();
 
-    // Sequence number inside the note (or '!' for stage hazards)
-    ctx.fillStyle = note.isHazard ? '#fef2f2' : '#0f172a';
+    if (note.isBomb) {
+      // Bomb fuse and spark
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(note.x, note.y - note.radius);
+      ctx.lineTo(note.x + 5, note.y - note.radius - 7);
+      ctx.stroke();
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath();
+      ctx.arc(note.x + 6, note.y - note.radius - 8, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Sequence number inside the note (or 'B' / '!' for hazards)
+    ctx.fillStyle = note.isBomb || note.isHazard ? '#fef2f2' : '#0f172a';
     ctx.font = '800 13px system-ui, -apple-system, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(note.isHazard ? '!' : String(note.sequenceValue), note.x, note.y + 0.5);
+    ctx.fillText(
+      note.isBomb ? '💣' : note.isHazard ? '!' : String(note.sequenceValue),
+      note.x,
+      note.y + 0.5
+    );
     ctx.restore();
   }
 }

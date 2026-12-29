@@ -146,7 +146,10 @@ export function updateGame(state, input, deltaSeconds) {
 
     if (isNoteCaught(note, player)) {
       note.state = NoteState.CAUGHT;
-      if (note.isHazard) {
+      if (note.isBomb) {
+        state.lives = 0;
+        state.mode = GameMode.LOSE;
+      } else if (note.isHazard) {
         recordMissedNote(state, note);
       } else {
         validateAndScoreCatch(state, note);

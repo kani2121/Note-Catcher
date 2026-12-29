@@ -99,6 +99,25 @@ export function spawnNoteFromPattern(state, spawner) {
 
   const added = addNote(state.notes, note);
 
+  // In Level 2, occasionally spawn a bomb hazard in a different lane.
+  if (state.level === 2 && spawner.beatCount > 0 && spawner.beatCount % 4 === 0) {
+    const bombLaneIndex = (step.lane + 2) % state.lanes.length;
+    const bombLane = state.lanes[bombLaneIndex];
+    if (bombLane) {
+      const bomb = createNote({
+        lane: bombLaneIndex,
+        sequenceValue: 0,
+        x: bombLane.centerX,
+        y: state.playfield.top + 16,
+        speed: spawner.baseSpeed * 0.9,
+        type: NoteType.STANDARD,
+      });
+      bomb.isHazard = true;
+      bomb.isBomb = true;
+      addNote(state.notes, bomb);
+    }
+  }
+
   spawner.stepIndex += 1;
   if (spawner.stepIndex >= pattern.steps.length) {
     spawner.stepIndex = 0;
