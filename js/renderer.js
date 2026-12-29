@@ -76,41 +76,114 @@ export function drawHudSpace(ctx, state) {
   ctx.restore();
 }
 
-export function drawPlayfield(ctx, playfield) {
+export function drawPlayfield(ctx, playfield, lanes = [], level = 1) {
   const { left, top, width, height, bottom, right } = playfield;
 
   ctx.save();
   // Inner playfield surface
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.52)';
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.56)';
   ctx.beginPath();
   ctx.roundRect(left, top, width, height, 14);
   ctx.fill();
 
-  // Subtle vertical lane guides for visual readability
-  ctx.strokeStyle = 'rgba(148, 163, 184, 0.08)';
-  ctx.lineWidth = 1;
-  const lanes = 4;
-  for (let i = 1; i < lanes; i += 1) {
-    const laneX = left + (width / lanes) * i;
-    ctx.beginPath();
-    ctx.moveTo(laneX, top + 12);
-    ctx.lineTo(laneX, bottom - 12);
-    ctx.stroke();
-  }
+  // Clip interior arena elements cleanly to the playfield bounds
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(left, top, width, height, 14);
+  ctx.clip();
 
-  // Catch zone indicator line near the bottom of the playfield
-  const catchLineY = bottom - 30;
-  ctx.strokeStyle = 'rgba(56, 189, 248, 0.28)';
+  // Level 1 rhythm arena: clearly visible note paths & lane markings
+  lanes.forEach((lane, index) => {
+    // Alternating subtle lane track background
+    ctx.fillStyle = index % 2 === 0
+      ? 'rgba(30, 41, 59, 0.34)'
+      : 'rgba(15, 23, 42, 0.22)';
+    ctx.fillRect(lane.left, top, lane.width, height);
+
+    // Subtle vertical note path center guide
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
+    ctx.setLineDash([6, 10]);
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(lane.centerX, top + 20);
+    ctx.lineTo(lane.centerX, lane.catchY - 22);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Lane divider line
+    if (index > 0) {
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.22)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(lane.left, top);
+      ctx.lineTo(lane.left, bottom);
+      ctx.stroke();
+    }
+
+    // Top note entry marker
+    ctx.fillStyle = lane.color;
+    ctx.globalAlpha = 0.55;
+    ctx.beginPath();
+    ctx.roundRect(lane.centerX - 24, top + 6, 48, 5, 3);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+
+    // Catch position receptor ring
+    ctx.save();
+    ctx.strokeStyle = lane.color;
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.8)';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(lane.centerX, lane.catchY, 18, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Inner dot marking exact catch center
+    ctx.fillStyle = lane.color;
+    ctx.globalAlpha = 0.5;
+    ctx.beginPath();
+    ctx.arc(lane.centerX, lane.catchY, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Lane number label below the catch position
+    ctx.fillStyle = 'rgba(226, 232, 240, 0.72)';
+    ctx.font = '600 12px system-ui, -apple-system, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    ctx.fillText(`L${lane.label}`, lane.centerX, lane.catchY + 21);
+  });
+
+  // Catch zone horizontal line across all lanes
+  const catchLineY = lanes[0]?.catchY ?? bottom - 34;
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
   ctx.setLineDash([8, 8]);
   ctx.lineWidth = 1.5;
   ctx.beginPath();
-  ctx.moveTo(left + 16, catchLineY);
-  ctx.lineTo(right - 16, catchLineY);
+  ctx.moveTo(left + 12, catchLineY);
+  ctx.lineTo(right - 12, catchLineY);
   ctx.stroke();
   ctx.setLineDash([]);
 
+  // Subtle level badge in the top-left corner of the arena
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.4)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.roundRect(left + 12, top + 16, 78, 22, 11);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = '#e2e8f0';
+  ctx.font = '700 11px system-ui, -apple-system, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(`LEVEL ${level}`, left + 51, top + 27);
+
+  ctx.restore();
+
   // Clear outer playfield boundary
-  ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.5)';
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.roundRect(left, top, width, height, 14);
@@ -123,11 +196,18 @@ export function drawPlayer(ctx, player) {
   const top = player.y - player.height / 2;
 
   ctx.save();
+  // Fixed catcher theme: clean glowing bar with subtle inner highlight
   ctx.fillStyle = '#38bdf8';
   ctx.shadowColor = 'rgba(56, 189, 248, 0.55)';
   ctx.shadowBlur = 16;
   ctx.beginPath();
   ctx.roundRect(left, top, player.width, player.height, 11);
+  ctx.fill();
+
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+  ctx.beginPath();
+  ctx.roundRect(left + 10, top + 4, player.width - 20, 5, 3);
   ctx.fill();
   ctx.restore();
 }
@@ -136,7 +216,7 @@ export function drawFrame(ctx, state) {
   clearCanvas(ctx, state.width, state.height);
   drawBackground(ctx, state.width, state.height, state.elapsedTime);
   drawHudSpace(ctx, state);
-  drawPlayfield(ctx, state.playfield);
+  drawPlayfield(ctx, state.playfield, state.lanes, state.level);
 
   if (
     state.mode === GameMode.PLAYING ||

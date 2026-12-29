@@ -28,26 +28,58 @@ export function createPlayfield(width = LOGICAL_WIDTH, height = LOGICAL_HEIGHT) 
   };
 }
 
+export const LANE_COLORS = Object.freeze([
+  '#38bdf8', // Lane 1 - sky
+  '#818cf8', // Lane 2 - indigo
+  '#c084fc', // Lane 3 - purple
+  '#f472b6', // Lane 4 - pink
+]);
+
+export function createArenaLanes(playfield, count = 4) {
+  const laneWidth = playfield.width / count;
+  const catchY = playfield.bottom - 34;
+
+  return Array.from({ length: count }, (_, index) => {
+    const left = playfield.left + laneWidth * index;
+    const right = left + laneWidth;
+    return {
+      index,
+      label: String(index + 1),
+      left,
+      right,
+      centerX: left + laneWidth / 2,
+      width: laneWidth,
+      catchY,
+      color: LANE_COLORS[index % LANE_COLORS.length],
+    };
+  });
+}
+
 export function createInitialState(config = {}) {
   const width = config.width ?? LOGICAL_WIDTH;
   const height = config.height ?? LOGICAL_HEIGHT;
   const targetScore = config.targetScore ?? 20;
   const initialLives = config.initialLives ?? 3;
   const playfield = createPlayfield(width, height);
+  const lanes = createArenaLanes(playfield, config.laneCount ?? 4);
+  const catchY = playfield.bottom - 34;
 
   return {
     mode: GameMode.MENU,
+    level: config.level ?? 1,
     width,
     height,
     hudHeight: HUD_HEIGHT,
     playfield,
+    lanes,
+    catchY,
     score: 0,
     lives: initialLives,
     targetScore,
     elapsedTime: 0,
     player: {
       x: playfield.left + playfield.width / 2,
-      y: playfield.bottom - 30,
+      y: catchY,
       width: 110,
       height: 22,
       speed: 480,
