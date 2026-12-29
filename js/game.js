@@ -209,6 +209,7 @@ export function createGameApp(elements) {
 
   function resume() {
     if (state.mode !== GameMode.PAUSED) return;
+    lastTimestamp = 0;
     setGameMode(state, GameMode.PLAYING);
     syncUI();
   }
@@ -284,11 +285,27 @@ export function createGameApp(elements) {
     buttons.menuFromLose.removeEventListener('click', returnToMenu);
   }
 
+  function handleVisibilityChange() {
+    if (document.hidden && state.mode === GameMode.PLAYING) {
+      pause();
+    } else if (!document.hidden) {
+      lastTimestamp = 0;
+    }
+  }
+
+  function handleWindowBlur() {
+    if (state.mode === GameMode.PLAYING) {
+      pause();
+    }
+  }
+
   function init() {
     handleResize();
     inputController.init();
     bindButtons();
     window.addEventListener('resize', handleResize);
+    window.addEventListener('blur', handleWindowBlur);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
     syncUI();
     lastTimestamp = 0;
     rafId = window.requestAnimationFrame(gameLoop);
@@ -300,6 +317,8 @@ export function createGameApp(elements) {
       rafId = null;
     }
     window.removeEventListener('resize', handleResize);
+    window.removeEventListener('blur', handleWindowBlur);
+    document.removeEventListener('visibilitychange', handleVisibilityChange);
     unbindButtons();
     inputController.cleanup();
   }

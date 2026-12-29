@@ -30,11 +30,50 @@ export const DEFAULT_PATTERNS = Object.freeze([
   },
 ]);
 
+export const DIFFICULTY_PRESETS = Object.freeze({
+  beginner: {
+    bpm: 56,
+    beatsPerSpawn: 1,
+    baseSpeed: 165,
+    initialDelayBeats: 0.75,
+  },
+  normal: {
+    bpm: 72,
+    beatsPerSpawn: 1,
+    baseSpeed: 210,
+    initialDelayBeats: 0.5,
+  },
+  challenge: {
+    bpm: 92,
+    beatsPerSpawn: 1,
+    baseSpeed: 255,
+    initialDelayBeats: 0.5,
+  },
+});
+
+export function getBeatInterval(bpm) {
+  if (!Number.isFinite(bpm) || bpm <= 0) {
+    return 60 / DIFFICULTY_PRESETS.beginner.bpm;
+  }
+  return 60 / bpm;
+}
+
 export function createSpawnerState(config = {}) {
+  const preset = DIFFICULTY_PRESETS[config.difficulty] ?? DIFFICULTY_PRESETS.beginner;
+  const bpm = config.bpm ?? preset.bpm;
+  const beatInterval = getBeatInterval(bpm);
+  const beatsPerSpawn = config.beatsPerSpawn ?? preset.beatsPerSpawn;
+  const spawnInterval = config.spawnInterval ?? beatInterval * beatsPerSpawn;
+
   return {
-    spawnInterval: config.spawnInterval ?? 1.15,
-    timer: config.initialDelay ?? 0.4,
-    baseSpeed: config.baseSpeed ?? 175,
+    difficulty: config.difficulty ?? 'beginner',
+    bpm,
+    beatInterval,
+    beatsPerSpawn,
+    spawnInterval,
+    timer: config.initialDelay ?? beatInterval * preset.initialDelayBeats,
+    beatCount: 0,
+    baseSpeed: config.baseSpeed ?? preset.baseSpeed,
     patternIndex: 0,
     stepIndex: 0,
     patterns: config.patterns ?? DEFAULT_PATTERNS,
@@ -70,10 +109,14 @@ export function spawnNoteFromPattern(state, spawner) {
 }
 
 export function updateSpawner(state, spawner, deltaSeconds) {
-  if (!spawner) return null;
+  if (!spawner || !Number.isFinite(deltaSeconds) || deltaSeconds <= 0) return null;
+
   spawner.timer -= deltaSeconds;
   if (spawner.timer > 0) return null;
 
-  spawner.timer += spawner.spawnInterval;
+  // Keep beat grid synchronized without spawning a burst after interruptions.
+  const stepsPassed = Math.floor(Math.abs(spawner.timer) / spawner.spawnInterval) + 1;
+  spawner.timer += stepsPassed * spawner.spawnInterval;
+  spawner.beatCount += 1;
   return spawnNoteFromPattern(state, spawner);
 }
