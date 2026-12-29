@@ -21,7 +21,9 @@ function bootstrap() {
     hudTimer: getRequiredElement('hud-timer'),
     hudFeedback: getRequiredElement('hud-feedback'),
     winScore: getRequiredElement('win-score'),
+    winAccuracy: getRequiredElement('win-accuracy'),
     loseScore: getRequiredElement('lose-score'),
+    loseAccuracy: getRequiredElement('lose-accuracy'),
     screens: {
       menu: getRequiredElement('menu-screen'),
       pause: getRequiredElement('pause-screen'),
@@ -34,6 +36,7 @@ function bootstrap() {
       resume: getRequiredElement('resume-btn'),
       restartFromPause: getRequiredElement('restart-from-pause-btn'),
       menuFromPause: getRequiredElement('menu-from-pause-btn'),
+      continueWin: getRequiredElement('continue-win-btn'),
       playAgainWin: getRequiredElement('play-again-win-btn'),
       menuFromWin: getRequiredElement('menu-from-win-btn'),
       retryLose: getRequiredElement('retry-lose-btn'),

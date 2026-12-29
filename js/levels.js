@@ -16,6 +16,68 @@ export const LEVEL_1_MELODY_GARDEN = Object.freeze({
     '#60a5fa', // Dewdrop blue
     '#fbbf24', // Sunbeam amber
   ]),
+  stages: Object.freeze([
+    {
+      stage: 1,
+      name: 'Morning Bloom',
+      sequenceLength: 4,
+      targetScore: 10,
+      bpm: 56,
+      baseSpeed: 165,
+      patterns: [
+        {
+          name: 'morning-bloom',
+          steps: [
+            { lane: 0, sequenceValue: 1, type: NoteType.STANDARD },
+            { lane: 1, sequenceValue: 2, type: NoteType.STANDARD },
+            { lane: 2, sequenceValue: 3, type: NoteType.STANDARD },
+            { lane: 3, sequenceValue: 4, type: NoteType.BONUS },
+          ],
+        },
+      ],
+    },
+    {
+      stage: 2,
+      name: 'Gentle Breeze',
+      sequenceLength: 5,
+      targetScore: 20,
+      bpm: 64,
+      baseSpeed: 185,
+      patterns: [
+        {
+          name: 'gentle-breeze',
+          steps: [
+            { lane: 0, sequenceValue: 1, type: NoteType.STANDARD },
+            { lane: 2, sequenceValue: 2, type: NoteType.STANDARD },
+            { lane: 1, sequenceValue: 3, type: NoteType.STANDARD },
+            { lane: 3, sequenceValue: 4, type: NoteType.STANDARD },
+            { lane: 2, sequenceValue: 5, type: NoteType.BONUS },
+          ],
+        },
+      ],
+    },
+    {
+      stage: 3,
+      name: 'Petal Cascade',
+      sequenceLength: 6,
+      targetScore: 32,
+      bpm: 74,
+      baseSpeed: 210,
+      patterns: [
+        {
+          name: 'petal-cascade',
+          steps: [
+            { lane: 3, sequenceValue: 1, type: NoteType.STANDARD },
+            { lane: 1, sequenceValue: 2, type: NoteType.FAST },
+            { lane: 2, sequenceValue: 3, type: NoteType.STANDARD },
+            { lane: 0, sequenceValue: 4, type: NoteType.STANDARD },
+            { lane: 2, sequenceValue: 5, type: NoteType.FAST },
+            { lane: 3, sequenceValue: 6, type: NoteType.BONUS },
+          ],
+        },
+      ],
+    },
+  ]),
   patterns: Object.freeze([
     {
       name: 'morning-bloom',

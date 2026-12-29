@@ -73,10 +73,11 @@
       <!-- Win Screen Overlay -->
       <section id="win-screen" class="overlay-screen hidden" aria-labelledby="win-title">
         <div class="overlay-card">
-          <h2 id="win-title" class="screen-title win-text">You Win!</h2>
-          <p class="subtitle">Final Score: <strong id="win-score">0</strong></p>
+          <h2 id="win-title" class="screen-title win-text">Stage Clear!</h2>
+          <p id="win-summary" class="subtitle">Final Score: <strong id="win-score">0</strong> &bull; Accuracy: <strong id="win-accuracy">100%</strong></p>
           <div class="btn-group">
-            <button id="play-again-win-btn" class="btn btn-primary" type="button">Play Again</button>
+            <button id="continue-win-btn" class="btn btn-primary" type="button">Continue</button>
+            <button id="play-again-win-btn" class="btn btn-secondary" type="button">Retry</button>
             <button id="menu-from-win-btn" class="btn btn-secondary" type="button">Main Menu</button>
           </div>
         </div>
@@ -86,9 +87,9 @@
       <section id="lose-screen" class="overlay-screen hidden" aria-labelledby="lose-title">
         <div class="overlay-card">
           <h2 id="lose-title" class="screen-title lose-text">Game Over</h2>
-          <p class="subtitle">Final Score: <strong id="lose-score">0</strong></p>
+          <p id="lose-summary" class="subtitle">Final Score: <strong id="lose-score">0</strong> &bull; Accuracy: <strong id="lose-accuracy">100%</strong></p>
           <div class="btn-group">
-            <button id="retry-lose-btn" class="btn btn-primary" type="button">Try Again</button>
+            <button id="retry-lose-btn" class="btn btn-primary" type="button">Retry</button>
             <button id="menu-from-lose-btn" class="btn btn-secondary" type="button">Main Menu</button>
           </div>
         </div>

@@ -129,7 +129,9 @@ export function createGameApp(elements) {
     hudTimer,
     hudFeedback,
     winScore,
+    winAccuracy,
     loseScore,
+    loseAccuracy,
     screens,
     buttons,
   } = elements;
@@ -190,26 +192,51 @@ export function createGameApp(elements) {
     }
 
     winScore.textContent = String(state.score);
+    winAccuracy.textContent = `${getAccuracy(state)}%`;
     loseScore.textContent = String(state.score);
+    loseAccuracy.textContent = `${getAccuracy(state)}%`;
+  }
+
+  function startStage(stageIndex = 0) {
+    const levelConfig = getLevelConfig(1);
+    const stages = levelConfig.stages ?? [];
+    const safeIndex = Math.max(0, Math.min(stageIndex, Math.max(0, stages.length - 1)));
+    const stageConfig = stages[safeIndex] ?? null;
+
+    resetNoteIdCounter();
+    resetStateForPlay(state, {
+      targetScore: stageConfig?.targetScore ?? levelConfig.targetScore,
+      initialLives: levelConfig.initialLives,
+    });
+    state.stageIndex = safeIndex;
+    state.stageName = stageConfig?.name ?? levelConfig.name;
+    state.spawner = createSpawnerState({
+      difficulty: 'beginner',
+      bpm: stageConfig?.bpm ?? levelConfig.bpm,
+      beatsPerSpawn: levelConfig.beatsPerSpawn,
+      baseSpeed: stageConfig?.baseSpeed ?? levelConfig.baseSpeed,
+      patterns: stageConfig?.patterns ?? levelConfig.patterns,
+    });
+    state.scoring = createScoringState({
+      sequenceLength: stageConfig?.sequenceLength ?? 4,
+    });
+    inputController.reset();
+    syncUI();
   }
 
   function start() {
+    startStage(0);
+  }
+
+  function continueNextStage() {
     const levelConfig = getLevelConfig(1);
-    resetNoteIdCounter();
-    resetStateForPlay(state, {
-      targetScore: levelConfig.targetScore,
-      initialLives: levelConfig.initialLives,
-    });
-    state.spawner = createSpawnerState({
-      difficulty: 'beginner',
-      bpm: levelConfig.bpm,
-      beatsPerSpawn: levelConfig.beatsPerSpawn,
-      baseSpeed: levelConfig.baseSpeed,
-      patterns: levelConfig.patterns,
-    });
-    state.scoring = createScoringState();
-    inputController.reset();
-    syncUI();
+    const stages = levelConfig.stages ?? [];
+    const nextIndex = (state.stageIndex ?? 0) + 1;
+    if (nextIndex < stages.length) {
+      startStage(nextIndex);
+    } else {
+      startStage(0);
+    }
   }
 
   function pause() {
@@ -278,9 +305,10 @@ export function createGameApp(elements) {
     buttons.resume.addEventListener('click', resume);
     buttons.restartFromPause.addEventListener('click', start);
     buttons.menuFromPause.addEventListener('click', returnToMenu);
-    buttons.playAgainWin.addEventListener('click', start);
+    buttons.continueWin.addEventListener('click', continueNextStage);
+    buttons.playAgainWin.addEventListener('click', () => startStage(state.stageIndex ?? 0));
     buttons.menuFromWin.addEventListener('click', returnToMenu);
-    buttons.retryLose.addEventListener('click', start);
+    buttons.retryLose.addEventListener('click', () => startStage(state.stageIndex ?? 0));
     buttons.menuFromLose.addEventListener('click', returnToMenu);
   }
 
@@ -290,9 +318,10 @@ export function createGameApp(elements) {
     buttons.resume.removeEventListener('click', resume);
     buttons.restartFromPause.removeEventListener('click', start);
     buttons.menuFromPause.removeEventListener('click', returnToMenu);
-    buttons.playAgainWin.removeEventListener('click', start);
+    buttons.continueWin.removeEventListener('click', continueNextStage);
+    buttons.playAgainWin.removeEventListener('click', () => startStage(state.stageIndex ?? 0));
     buttons.menuFromWin.removeEventListener('click', returnToMenu);
-    buttons.retryLose.removeEventListener('click', start);
+    buttons.retryLose.removeEventListener('click', () => startStage(state.stageIndex ?? 0));
     buttons.menuFromLose.removeEventListener('click', returnToMenu);
   }
 
