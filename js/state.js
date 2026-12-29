@@ -80,9 +80,13 @@ export function createInitialState(config = {}) {
     player: {
       x: playfield.left + playfield.width / 2,
       y: catchY,
+      targetX: playfield.left + playfield.width / 2,
+      vx: 0,
       width: 110,
       height: 22,
-      speed: 480,
+      speed: 520,
+      activeLane: 1,
+      moveGlow: 0,
     },
     notes: [],
   };

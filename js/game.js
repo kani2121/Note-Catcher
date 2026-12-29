@@ -2,25 +2,59 @@ import { GameMode, createInitialState, resetStateForPlay, setGameMode } from './
 import { createInputController } from './input.js';
 import { drawFrame, resizeCanvas } from './renderer.js';
 
+export function findActiveLane(x, lanes) {
+  if (!lanes || lanes.length === 0) return 0;
+  let closestIndex = 0;
+  let closestDist = Infinity;
+  for (let i = 0; i < lanes.length; i += 1) {
+    const dist = Math.abs(x - lanes[i].centerX);
+    if (dist < closestDist) {
+      closestDist = dist;
+      closestIndex = i;
+    }
+  }
+  return closestIndex;
+}
+
 export function updateGame(state, input, deltaSeconds) {
   if (state.mode !== GameMode.PLAYING) return;
 
   state.elapsedTime += deltaSeconds;
 
-  const { player, playfield } = state;
+  const { player, playfield, lanes } = state;
   const halfWidth = player.width / 2;
   const minX = playfield.left + halfWidth;
   const maxX = playfield.right - halfWidth;
+  const prevX = player.x;
 
   if (input.pointerActive && input.pointerX !== null) {
-    player.x = Math.min(Math.max(input.pointerX, minX), maxX);
+    const target = Math.min(Math.max(input.pointerX, minX), maxX);
+    const smoothing = Math.min(1, deltaSeconds * 18);
+    player.x += (target - player.x) * smoothing;
+    player.targetX = target;
+  } else if (input.targetLane !== null && lanes[input.targetLane]) {
+    const target = Math.min(Math.max(lanes[input.targetLane].centerX, minX), maxX);
+    const smoothing = Math.min(1, deltaSeconds * 14);
+    player.x += (target - player.x) * smoothing;
+    player.targetX = target;
   } else {
     let direction = 0;
     if (input.left) direction -= 1;
     if (input.right) direction += 1;
     player.x += direction * player.speed * deltaSeconds;
-    player.x = Math.min(Math.max(player.x, minX), maxX);
+    player.targetX = player.x;
   }
+
+  // Strictly prevent moving outside the playable area or invalid NaN positions
+  if (!Number.isFinite(player.x)) {
+    player.x = playfield.left + playfield.width / 2;
+  }
+  player.x = Math.min(Math.max(player.x, minX), maxX);
+
+  player.vx = deltaSeconds > 0 ? (player.x - prevX) / deltaSeconds : 0;
+  const speedRatio = Math.min(1, Math.abs(player.vx) / player.speed);
+  player.moveGlow += (speedRatio - player.moveGlow) * Math.min(1, deltaSeconds * 12);
+  player.activeLane = findActiveLane(player.x, lanes);
 }
 
 export function createGameApp(elements) {

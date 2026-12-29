@@ -4,13 +4,24 @@ export function createInputController(targetElement, { onPauseToggle, logicalWid
     right: false,
     pointerActive: false,
     pointerX: null,
+    targetLane: null,
   };
 
   function handleKeyDown(event) {
     if (event.code === 'ArrowLeft' || event.code === 'KeyA') {
       input.left = true;
+      input.targetLane = null;
     } else if (event.code === 'ArrowRight' || event.code === 'KeyD') {
       input.right = true;
+      input.targetLane = null;
+    } else if (event.code === 'Digit1') {
+      input.targetLane = 0;
+    } else if (event.code === 'Digit2') {
+      input.targetLane = 1;
+    } else if (event.code === 'Digit3') {
+      input.targetLane = 2;
+    } else if (event.code === 'Digit4') {
+      input.targetLane = 3;
     } else if (event.code === 'KeyP' || event.code === 'Escape') {
       if (typeof onPauseToggle === 'function') {
         onPauseToggle();
@@ -64,6 +75,7 @@ export function createInputController(targetElement, { onPauseToggle, logicalWid
     input.right = false;
     input.pointerActive = false;
     input.pointerX = null;
+    input.targetLane = null;
   }
 
   function cleanup() {
