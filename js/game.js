@@ -1,4 +1,11 @@
-import { GameMode, createArenaLanes, createInitialState, resetStateForPlay, setGameMode } from './state.js';
+import {
+  GameMode,
+  createArenaLanes,
+  createInitialState,
+  resetStateForPlay,
+  setGameMode,
+  transitionTo,
+} from './state.js';
 import { getLevelConfig } from './levels.js';
 import { createInputController } from './input.js';
 import { drawFrame, resizeCanvas } from './renderer.js';
@@ -183,6 +190,7 @@ export function createGameApp(elements) {
   });
 
   let rafId = null;
+  let loopRunning = false;
   let lastTimestamp = 0;
 
   const inputController = createInputController(canvas, {
@@ -292,16 +300,18 @@ export function createGameApp(elements) {
     }
   }
 
+  function restart() {
+    startStage(state.stageIndex ?? 0, state.level ?? 1);
+  }
+
   function pause() {
-    if (state.mode !== GameMode.PLAYING) return;
-    setGameMode(state, GameMode.PAUSED);
+    if (!transitionTo(state, GameMode.PAUSED)) return;
     syncUI();
   }
 
   function resume() {
-    if (state.mode !== GameMode.PAUSED) return;
+    if (!transitionTo(state, GameMode.PLAYING)) return;
     lastTimestamp = 0;
-    setGameMode(state, GameMode.PLAYING);
     syncUI();
   }
 
@@ -312,7 +322,7 @@ export function createGameApp(elements) {
   }
 
   function endGame(result) {
-    setGameMode(state, result === 'win' ? GameMode.WIN : GameMode.LOSE);
+    transitionTo(state, result === 'win' ? GameMode.WIN : GameMode.LOSE);
     inputController.reset();
     syncUI();
   }
@@ -325,6 +335,7 @@ export function createGameApp(elements) {
   }
 
   function gameLoop(timestamp) {
+    if (!loopRunning) return;
     if (!lastTimestamp) lastTimestamp = timestamp;
     const deltaSeconds = Math.min((timestamp - lastTimestamp) / 1000, 0.05);
     lastTimestamp = timestamp;
@@ -398,6 +409,7 @@ export function createGameApp(elements) {
   }
 
   function init() {
+    if (loopRunning) return;
     handleResize();
     inputController.init();
     bindButtons();
@@ -406,10 +418,12 @@ export function createGameApp(elements) {
     document.addEventListener('visibilitychange', handleVisibilityChange);
     syncUI();
     lastTimestamp = 0;
+    loopRunning = true;
     rafId = window.requestAnimationFrame(gameLoop);
   }
 
   function cleanup() {
+    loopRunning = false;
     if (rafId !== null) {
       window.cancelAnimationFrame(rafId);
       rafId = null;
@@ -425,6 +439,7 @@ export function createGameApp(elements) {
     state,
     init,
     start,
+    restart,
     pause,
     resume,
     returnToMenu,

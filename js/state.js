@@ -8,6 +8,29 @@ export const GameMode = Object.freeze({
   LOSE: 'lose',
 });
 
+const ALLOWED_TRANSITIONS = Object.freeze({
+  [GameMode.MENU]: [GameMode.PLAYING],
+  [GameMode.PLAYING]: [GameMode.PAUSED, GameMode.WIN, GameMode.LOSE, GameMode.MENU],
+  [GameMode.PAUSED]: [GameMode.PLAYING, GameMode.MENU],
+  [GameMode.WIN]: [GameMode.PLAYING, GameMode.MENU],
+  [GameMode.LOSE]: [GameMode.PLAYING, GameMode.MENU],
+});
+
+export function canTransition(fromMode, toMode) {
+  const allowed = ALLOWED_TRANSITIONS[fromMode];
+  return Array.isArray(allowed) && allowed.includes(toMode);
+}
+
+export function transitionTo(state, nextMode) {
+  if (!Object.values(GameMode).includes(nextMode)) {
+    throw new Error(`Invalid game mode: ${nextMode}`);
+  }
+  if (state.mode === nextMode) return false;
+  if (!canTransition(state.mode, nextMode)) return false;
+  state.mode = nextMode;
+  return true;
+}
+
 export const LOGICAL_WIDTH = 900;
 export const LOGICAL_HEIGHT = 600;
 
