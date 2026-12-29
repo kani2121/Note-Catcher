@@ -1,6 +1,8 @@
 import { GameMode, createInitialState, resetStateForPlay, setGameMode } from './state.js';
 import { createInputController } from './input.js';
 import { drawFrame, resizeCanvas } from './renderer.js';
+import { NoteState, pruneStaleNotes, resetNoteIdCounter } from './note.js';
+import { createSpawnerState, updateSpawner } from './spawner.js';
 
 export function findActiveLane(x, lanes) {
   if (!lanes || lanes.length === 0) return 0;
@@ -55,6 +57,20 @@ export function updateGame(state, input, deltaSeconds) {
   const speedRatio = Math.min(1, Math.abs(player.vx) / player.speed);
   player.moveGlow += (speedRatio - player.moveGlow) * Math.min(1, deltaSeconds * 12);
   player.activeLane = findActiveLane(player.x, lanes);
+
+  // Spawn and advance active notes
+  if (state.spawner) {
+    updateSpawner(state, state.spawner, deltaSeconds);
+  }
+  for (let i = 0; i < state.notes.length; i += 1) {
+    const note = state.notes[i];
+    if (note.state !== NoteState.ACTIVE) continue;
+    note.y += note.speed * deltaSeconds;
+    if (note.y - note.radius > playfield.bottom) {
+      note.state = NoteState.MISSED;
+    }
+  }
+  pruneStaleNotes(state.notes, playfield.bottom);
 }
 
 export function createGameApp(elements) {
@@ -109,7 +125,9 @@ export function createGameApp(elements) {
   }
 
   function start() {
+    resetNoteIdCounter();
     resetStateForPlay(state);
+    state.spawner = createSpawnerState();
     inputController.reset();
     syncUI();
   }

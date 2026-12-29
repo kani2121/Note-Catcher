@@ -236,6 +236,39 @@ export function drawPlayer(ctx, player, elapsedTime = 0, activeLaneColor = '#38b
   ctx.restore();
 }
 
+export function drawNotes(ctx, notes = [], lanes = []) {
+  for (let i = 0; i < notes.length; i += 1) {
+    const note = notes[i];
+    const lane = lanes[note.lane];
+    const baseColor = note.type === 'bonus'
+      ? '#fbbf24'
+      : note.type === 'fast'
+        ? '#fb7185'
+        : lane?.color ?? '#38bdf8';
+
+    ctx.save();
+    ctx.fillStyle = baseColor;
+    ctx.shadowColor = baseColor;
+    ctx.shadowBlur = note.type === 'bonus' ? 16 : 10;
+    ctx.beginPath();
+    ctx.arc(note.x, note.y, note.radius, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.shadowBlur = 0;
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
+    ctx.stroke();
+
+    // Sequence number inside the note for clear order readability
+    ctx.fillStyle = '#0f172a';
+    ctx.font = '800 13px system-ui, -apple-system, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(note.sequenceValue), note.x, note.y + 0.5);
+    ctx.restore();
+  }
+}
+
 export function drawFrame(ctx, state) {
   clearCanvas(ctx, state.width, state.height);
   drawBackground(ctx, state.width, state.height, state.elapsedTime);
@@ -252,6 +285,7 @@ export function drawFrame(ctx, state) {
     state.mode === GameMode.WIN ||
     state.mode === GameMode.LOSE
   ) {
+    drawNotes(ctx, state.notes, state.lanes);
     const laneColor = state.lanes[state.player.activeLane]?.color ?? '#38bdf8';
     drawPlayer(ctx, state.player, state.elapsedTime, laneColor);
   }
