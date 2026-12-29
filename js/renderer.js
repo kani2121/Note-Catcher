@@ -299,24 +299,48 @@ export function drawPlayer(ctx, player, elapsedTime = 0, activeLaneColor = '#38b
   ctx.restore();
 }
 
+const LEVEL_5_SYMBOLS = ['★', '♦', '▲', '●', '♣', '♥'];
+
 export function drawNotes(ctx, notes = [], lanes = [], level = 1) {
   for (let i = 0; i < notes.length; i += 1) {
     const note = notes[i];
     const lane = lanes[note.lane];
+    const isFireSymbol = level === 5 && !note.isBomb && !note.isHazard;
     const baseColor = note.isBomb
       ? '#111827'
       : note.isHazard
         ? '#ef4444'
-        : note.type === 'bonus'
-          ? '#fbbf24'
-          : note.type === 'fast'
-            ? '#fb7185'
-            : lane?.color ?? '#38bdf8';
+        : isFireSymbol
+          ? '#f97316'
+          : note.type === 'bonus'
+            ? '#fbbf24'
+            : note.type === 'fast'
+              ? '#fb7185'
+              : lane?.color ?? '#38bdf8';
 
     ctx.save();
+    if (isFireSymbol) {
+      // Glowing fire aura trailing above the falling symbol
+      const fireGrad = ctx.createRadialGradient(
+        note.x,
+        note.y - 6,
+        2,
+        note.x,
+        note.y - 10,
+        note.radius + 12
+      );
+      fireGrad.addColorStop(0, 'rgba(254, 240, 138, 0.95)');
+      fireGrad.addColorStop(0.5, 'rgba(249, 115, 22, 0.65)');
+      fireGrad.addColorStop(1, 'rgba(239, 68, 68, 0)');
+      ctx.fillStyle = fireGrad;
+      ctx.beginPath();
+      ctx.arc(note.x, note.y - 8, note.radius + 12, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
     ctx.fillStyle = baseColor;
-    ctx.shadowColor = note.isBomb ? '#ef4444' : baseColor;
-    ctx.shadowBlur = note.isBomb ? 18 : note.type === 'bonus' ? 16 : 10;
+    ctx.shadowColor = note.isBomb || isFireSymbol ? '#ef4444' : baseColor;
+    ctx.shadowBlur = note.isBomb || isFireSymbol ? 18 : note.type === 'bonus' ? 16 : 10;
     ctx.beginPath();
     ctx.arc(note.x, note.y, note.radius, 0, Math.PI * 2);
     ctx.fill();
@@ -340,14 +364,16 @@ export function drawNotes(ctx, notes = [], lanes = [], level = 1) {
       ctx.fill();
     }
 
-    // Sequence label inside the note (alphabets A, B, C... in Level 4)
+    // Sequence label inside the note (alphabets in L4, fire symbols in L5)
     const noteLabel = note.isBomb
       ? '💣'
       : note.isHazard
         ? '!'
         : level === 4
           ? String.fromCharCode(64 + (((note.sequenceValue - 1) % 26) + 1))
-          : String(note.sequenceValue);
+          : level === 5
+            ? LEVEL_5_SYMBOLS[(note.sequenceValue - 1) % LEVEL_5_SYMBOLS.length]
+            : String(note.sequenceValue);
     ctx.fillStyle = note.isBomb || note.isHazard ? '#fef2f2' : '#0f172a';
     ctx.font = '800 13px system-ui, -apple-system, sans-serif';
     ctx.textAlign = 'center';

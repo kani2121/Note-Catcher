@@ -164,9 +164,15 @@ export function updateGame(state, input, deltaSeconds) {
       }
     } else if (note.y - note.radius > playfield.bottom) {
       note.state = NoteState.MISSED;
-      // Dodging a hazard avoids penalty; missing a normal note applies a mistake penalty.
+      // Dodging a hazard avoids penalty; missing a normal note applies a penalty.
       if (!note.isHazard) {
-        recordMissedNote(state, note);
+        if (state.level === 5) {
+          // Level 5 fiery symbol rule: missing any symbol is an instant out.
+          state.lives = 0;
+          state.mode = GameMode.LOSE;
+        } else {
+          recordMissedNote(state, note);
+        }
       }
     }
   }
@@ -246,9 +252,12 @@ export function createGameApp(elements) {
     hudAccuracy.textContent = `${getAccuracy(state)}%`;
     hudCombo.textContent = `${state.scoring?.multiplier ?? 1}x`;
     const nextVal = getExpectedSequence(state);
+    const level5Symbols = ['★', '♦', '▲', '●', '♣', '♥'];
     hudNext.textContent = state.level === 4
       ? String.fromCharCode(64 + (((nextVal - 1) % 26) + 1))
-      : String(nextVal);
+      : state.level === 5
+        ? level5Symbols[(nextVal - 1) % level5Symbols.length]
+        : String(nextVal);
     hudLives.textContent = String(state.lives);
     const displayTime = typeof state.timeRemaining === 'number'
       ? state.timeRemaining
