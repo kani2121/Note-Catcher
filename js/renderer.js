@@ -28,9 +28,19 @@ export function clearCanvas(ctx, width, height) {
 export function drawBackground(ctx, width, height, elapsedTime, theme = 'garden') {
   const isNeon = theme === 'neon';
   const isSunset = theme === 'sunset';
+  const isIce = theme === 'ice';
+  const isSpace = theme === 'space';
 
   const gradient = ctx.createLinearGradient(0, 0, 0, height);
-  if (isSunset) {
+  if (isSpace) {
+    gradient.addColorStop(0, '#020617');
+    gradient.addColorStop(0.5, '#0f0728');
+    gradient.addColorStop(1, '#1e1b4b');
+  } else if (isIce) {
+    gradient.addColorStop(0, '#082f49');
+    gradient.addColorStop(0.5, '#0c4a6e');
+    gradient.addColorStop(1, '#0284c7');
+  } else if (isSunset) {
     gradient.addColorStop(0, '#2b1055');
     gradient.addColorStop(0.5, '#7c2d52');
     gradient.addColorStop(1, '#c2410c');
@@ -56,20 +66,17 @@ export function drawBackground(ctx, width, height, elapsedTime, theme = 'garden'
   );
   glow.addColorStop(
     0,
-    isSunset
-      ? 'rgba(253, 186, 116, 0.22)'
-      : isNeon
-        ? 'rgba(236, 72, 153, 0.16)'
-        : 'rgba(52, 211, 153, 0.14)'
+    isSpace
+      ? 'rgba(192, 132, 252, 0.2)'
+      : isIce
+        ? 'rgba(125, 211, 252, 0.22)'
+        : isSunset
+          ? 'rgba(253, 186, 116, 0.22)'
+          : isNeon
+            ? 'rgba(236, 72, 153, 0.16)'
+            : 'rgba(52, 211, 153, 0.14)'
   );
-  glow.addColorStop(
-    1,
-    isSunset
-      ? 'rgba(253, 186, 116, 0)'
-      : isNeon
-        ? 'rgba(236, 72, 153, 0)'
-        : 'rgba(52, 211, 153, 0)'
-  );
+  glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, width, height);
 
@@ -231,37 +238,28 @@ export function drawPlayfield(ctx, playfield, lanes = [], level = 1, activeLane 
   ctx.setLineDash([]);
 
   // Subtle level badge in the top-left corner of the arena
+  const badgeMap = {
+    1: { bg: 'rgba(7, 27, 24, 0.82)', border: 'rgba(52, 211, 153, 0.5)', text: '#d1fae5', label: 'MELODY GARDEN' },
+    2: { bg: 'rgba(25, 10, 46, 0.85)', border: 'rgba(236, 72, 153, 0.55)', text: '#fae8ff', label: 'NEON BEAT CITY' },
+    3: { bg: 'rgba(67, 20, 48, 0.85)', border: 'rgba(253, 186, 116, 0.65)', text: '#ffedd5', label: 'SOLAR COAST' },
+    4: { bg: 'rgba(8, 47, 73, 0.85)', border: 'rgba(125, 211, 252, 0.65)', text: '#e0f2fe', label: 'FROST CAVERN' },
+    5: { bg: 'rgba(15, 7, 40, 0.88)', border: 'rgba(192, 132, 252, 0.65)', text: '#f3e8ff', label: 'COSMIC VOID' },
+  };
+  const badge = badgeMap[level] ?? badgeMap[1];
   const isNeon = level === 2;
-  const isSunset = level === 3;
-  ctx.fillStyle = isSunset
-    ? 'rgba(67, 20, 48, 0.85)'
-    : isNeon
-      ? 'rgba(25, 10, 46, 0.85)'
-      : 'rgba(7, 27, 24, 0.82)';
-  ctx.strokeStyle = isSunset
-    ? 'rgba(253, 186, 116, 0.65)'
-    : isNeon
-      ? 'rgba(236, 72, 153, 0.55)'
-      : 'rgba(52, 211, 153, 0.5)';
+  ctx.fillStyle = badge.bg;
+  ctx.strokeStyle = badge.border;
   ctx.lineWidth = 1;
   ctx.beginPath();
   ctx.roundRect(left + 12, top + 16, 196, 22, 11);
   ctx.fill();
   ctx.stroke();
 
-  ctx.fillStyle = isSunset ? '#ffedd5' : isNeon ? '#fae8ff' : '#d1fae5';
+  ctx.fillStyle = badge.text;
   ctx.font = '700 11px system-ui, -apple-system, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(
-    isSunset
-      ? `LEVEL ${level} · SOLAR COAST`
-      : isNeon
-        ? `LEVEL ${level} · NEON BEAT CITY`
-        : `LEVEL ${level} · MELODY GARDEN`,
-    left + 110,
-    top + 27
-  );
+  ctx.fillText(`LEVEL ${level} · ${badge.label}`, left + 110, top + 27);
 
   ctx.restore();
 
@@ -381,7 +379,8 @@ export function drawFeedback(ctx, scoring) {
 
 export function drawFrame(ctx, state) {
   clearCanvas(ctx, state.width, state.height);
-  const theme = state.level === 3 ? 'sunset' : state.level === 2 ? 'neon' : 'garden';
+  const themeMap = { 1: 'garden', 2: 'neon', 3: 'sunset', 4: 'ice', 5: 'space' };
+  const theme = themeMap[state.level] ?? 'garden';
   drawBackground(ctx, state.width, state.height, state.elapsedTime, theme);
   drawHudSpace(ctx, state);
   const showActive =

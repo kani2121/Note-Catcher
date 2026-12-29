@@ -61,8 +61,12 @@ export function updateStageGeometry(state) {
   if (!lanes || lanes.length === 0) return;
 
   const laneCount = lanes.length;
-  // Level 2 introduces gentle, safe horizontal stage shifting.
-  const shiftAmount = level === 2 ? Math.sin(elapsedTime * 0.9) * 24 : 0;
+  // Level 2 and Level 5 introduce gentle, safe horizontal stage shifting.
+  const shiftAmount = state.level === 5
+    ? Math.sin(elapsedTime * 1.1) * 30
+    : state.level === 2
+      ? Math.sin(elapsedTime * 0.9) * 24
+      : 0;
   const maxUsableWidth = playfield.width - Math.abs(shiftAmount) * 2;
   const laneWidth = Math.max(80, maxUsableWidth / laneCount);
   const startLeft = playfield.left + (playfield.width - laneWidth * laneCount) / 2 + shiftAmount;
@@ -270,10 +274,9 @@ export function createGameApp(elements) {
       const nextIndex = (state.stageIndex ?? 0) + 1;
       if (nextIndex < stages.length) {
         buttons.continueWin.textContent = `Next Stage: ${stages[nextIndex].name}`;
-      } else if ((state.level ?? 1) === 1) {
-        buttons.continueWin.textContent = 'Next Level: Neon Beat City';
-      } else if ((state.level ?? 1) === 2) {
-        buttons.continueWin.textContent = 'Next Level: Solar Coast';
+      } else if ((state.level ?? 1) < 5) {
+        const nextLevel = getLevelConfig((state.level ?? 1) + 1);
+        buttons.continueWin.textContent = `Next Level: ${nextLevel.name}`;
       } else {
         buttons.continueWin.textContent = 'Play Again from Level 1';
       }
@@ -323,16 +326,22 @@ export function createGameApp(elements) {
     startStage(0, 3);
   }
 
+  function startLevel4() {
+    startStage(0, 4);
+  }
+
+  function startLevel5() {
+    startStage(0, 5);
+  }
+
   function continueNextStage() {
     const levelConfig = getLevelConfig(state.level ?? 1);
     const stages = levelConfig.stages ?? [];
     const nextIndex = (state.stageIndex ?? 0) + 1;
     if (nextIndex < stages.length) {
       startStage(nextIndex, state.level ?? 1);
-    } else if ((state.level ?? 1) === 1) {
-      startStage(0, 2);
-    } else if ((state.level ?? 1) === 2) {
-      startStage(0, 3);
+    } else if ((state.level ?? 1) < 5) {
+      startStage(0, (state.level ?? 1) + 1);
     } else {
       startStage(0, 1);
     }
@@ -417,6 +426,8 @@ export function createGameApp(elements) {
     buttons.start.addEventListener('click', start);
     if (buttons.startLevel2) buttons.startLevel2.addEventListener('click', startLevel2);
     if (buttons.startLevel3) buttons.startLevel3.addEventListener('click', startLevel3);
+    if (buttons.startLevel4) buttons.startLevel4.addEventListener('click', startLevel4);
+    if (buttons.startLevel5) buttons.startLevel5.addEventListener('click', startLevel5);
     if (buttons.mute) buttons.mute.addEventListener('click', handleMuteToggle);
     buttons.pause.addEventListener('click', pause);
     buttons.resume.addEventListener('click', resume);
@@ -433,6 +444,8 @@ export function createGameApp(elements) {
     buttons.start.removeEventListener('click', start);
     if (buttons.startLevel2) buttons.startLevel2.removeEventListener('click', startLevel2);
     if (buttons.startLevel3) buttons.startLevel3.removeEventListener('click', startLevel3);
+    if (buttons.startLevel4) buttons.startLevel4.removeEventListener('click', startLevel4);
+    if (buttons.startLevel5) buttons.startLevel5.removeEventListener('click', startLevel5);
     if (buttons.mute) buttons.mute.removeEventListener('click', handleMuteToggle);
     buttons.pause.removeEventListener('click', pause);
     buttons.resume.removeEventListener('click', resume);

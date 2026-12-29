@@ -291,10 +291,194 @@ export const LEVEL_3_SOLAR_COAST = Object.freeze({
   ]),
 });
 
+export const LEVEL_4_FROST_CAVERN = Object.freeze({
+  id: 4,
+  name: 'Frost Cavern',
+  theme: 'ice',
+  targetScore: 14,
+  initialLives: 5,
+  bpm: 74,
+  beatsPerSpawn: 1,
+  baseSpeed: 190,
+  initialDelayBeats: 0.6,
+  laneColors: Object.freeze([
+    '#e0f2fe', // Glacier white
+    '#7dd3fc', // Ice blue
+    '#38bdf8', // Arctic cyan
+    '#818cf8', // Frost indigo
+  ]),
+  stages: Object.freeze([
+    {
+      stage: 1,
+      name: 'Crystal Drip',
+      sequenceLength: 4,
+      targetScore: 14,
+      bpm: 74,
+      baseSpeed: 190,
+      patterns: [
+        {
+          name: 'crystal-drip',
+          steps: [
+            { lane: 1, sequenceValue: 1, type: NoteType.STANDARD },
+            { lane: 2, sequenceValue: 2, type: NoteType.FAST },
+            { lane: 0, sequenceValue: 3, type: NoteType.STANDARD },
+            { lane: 3, sequenceValue: 4, type: NoteType.BONUS },
+          ],
+        },
+      ],
+    },
+    {
+      stage: 2,
+      name: 'Glacier Slide',
+      sequenceLength: 5,
+      targetScore: 20,
+      bpm: 80,
+      baseSpeed: 205,
+      patterns: [
+        {
+          name: 'glacier-slide',
+          steps: [
+            { lane: 3, sequenceValue: 1, type: NoteType.FAST },
+            { lane: 2, sequenceValue: 2, type: NoteType.STANDARD },
+            { lane: 1, sequenceValue: 3, type: NoteType.FAST },
+            { lane: 0, sequenceValue: 4, type: NoteType.STANDARD },
+            { lane: 2, sequenceValue: 5, type: NoteType.BONUS },
+          ],
+        },
+      ],
+    },
+    {
+      stage: 3,
+      name: 'Blizzard Echo',
+      sequenceLength: 6,
+      targetScore: 28,
+      bpm: 86,
+      baseSpeed: 220,
+      patterns: [
+        {
+          name: 'blizzard-echo',
+          steps: [
+            { lane: 0, sequenceValue: 1, type: NoteType.FAST },
+            { lane: 3, sequenceValue: 2, type: NoteType.STANDARD },
+            { lane: 1, sequenceValue: 3, type: NoteType.FAST },
+            { lane: 2, sequenceValue: 4, type: NoteType.STANDARD },
+            { lane: 0, sequenceValue: 5, type: NoteType.FAST },
+            { lane: 3, sequenceValue: 6, type: NoteType.BONUS },
+          ],
+        },
+      ],
+    },
+  ]),
+  patterns: Object.freeze([
+    {
+      name: 'crystal-drip',
+      steps: [
+        { lane: 1, sequenceValue: 1, type: NoteType.STANDARD },
+        { lane: 2, sequenceValue: 2, type: NoteType.FAST },
+        { lane: 0, sequenceValue: 3, type: NoteType.STANDARD },
+        { lane: 3, sequenceValue: 4, type: NoteType.BONUS },
+      ],
+    },
+  ]),
+});
+
+export const LEVEL_5_COSMIC_VOID = Object.freeze({
+  id: 5,
+  name: 'Cosmic Void',
+  theme: 'space',
+  targetScore: 18,
+  initialLives: 6,
+  bpm: 78,
+  beatsPerSpawn: 1,
+  baseSpeed: 195,
+  initialDelayBeats: 0.6,
+  laneColors: Object.freeze([
+    '#c084fc', // Nebula purple
+    '#f472b6', // Starlight pink
+    '#60a5fa', // Comet blue
+    '#fde047', // Supernova gold
+  ]),
+  stages: Object.freeze([
+    {
+      stage: 1,
+      name: 'Orbit Drift',
+      sequenceLength: 4,
+      targetScore: 18,
+      bpm: 78,
+      baseSpeed: 195,
+      patterns: [
+        {
+          name: 'orbit-drift',
+          steps: [
+            { lane: 0, sequenceValue: 1, type: NoteType.BONUS },
+            { lane: 2, sequenceValue: 2, type: NoteType.STANDARD },
+            { lane: 1, sequenceValue: 3, type: NoteType.BONUS },
+            { lane: 3, sequenceValue: 4, type: NoteType.FAST },
+          ],
+        },
+      ],
+    },
+    {
+      stage: 2,
+      name: 'Nebula Pulse',
+      sequenceLength: 5,
+      targetScore: 26,
+      bpm: 84,
+      baseSpeed: 210,
+      patterns: [
+        {
+          name: 'nebula-pulse',
+          steps: [
+            { lane: 3, sequenceValue: 1, type: NoteType.BONUS },
+            { lane: 1, sequenceValue: 2, type: NoteType.FAST },
+            { lane: 2, sequenceValue: 3, type: NoteType.BONUS },
+            { lane: 0, sequenceValue: 4, type: NoteType.STANDARD },
+            { lane: 3, sequenceValue: 5, type: NoteType.BONUS },
+          ],
+        },
+      ],
+    },
+    {
+      stage: 3,
+      name: 'Supernova',
+      sequenceLength: 6,
+      targetScore: 36,
+      bpm: 90,
+      baseSpeed: 225,
+      patterns: [
+        {
+          name: 'supernova',
+          steps: [
+            { lane: 0, sequenceValue: 1, type: NoteType.BONUS },
+            { lane: 3, sequenceValue: 2, type: NoteType.FAST },
+            { lane: 1, sequenceValue: 3, type: NoteType.BONUS },
+            { lane: 2, sequenceValue: 4, type: NoteType.FAST },
+            { lane: 0, sequenceValue: 5, type: NoteType.BONUS },
+            { lane: 3, sequenceValue: 6, type: NoteType.BONUS },
+          ],
+        },
+      ],
+    },
+  ]),
+  patterns: Object.freeze([
+    {
+      name: 'orbit-drift',
+      steps: [
+        { lane: 0, sequenceValue: 1, type: NoteType.BONUS },
+        { lane: 2, sequenceValue: 2, type: NoteType.STANDARD },
+        { lane: 1, sequenceValue: 3, type: NoteType.BONUS },
+        { lane: 3, sequenceValue: 4, type: NoteType.FAST },
+      ],
+    },
+  ]),
+});
+
 export const LEVELS = Object.freeze([
   LEVEL_1_MELODY_GARDEN,
   LEVEL_2_NEON_BEAT_CITY,
   LEVEL_3_SOLAR_COAST,
+  LEVEL_4_FROST_CAVERN,
+  LEVEL_5_COSMIC_VOID,
 ]);
 
 export function getLevelConfig(levelId = 1) {
