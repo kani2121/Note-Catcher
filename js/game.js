@@ -285,12 +285,7 @@ export function createGameApp(elements) {
     loseAccuracy.textContent = `${getAccuracy(state)}%`;
 
     if (buttons.continueWin) {
-      const levelConfig = getLevelConfig(state.level ?? 1);
-      const stages = levelConfig.stages ?? [];
-      const nextIndex = (state.stageIndex ?? 0) + 1;
-      if (nextIndex < stages.length) {
-        buttons.continueWin.textContent = `Next Stage: ${stages[nextIndex].name}`;
-      } else if ((state.level ?? 1) < 5) {
+      if ((state.level ?? 1) < 5) {
         const nextLevel = getLevelConfig((state.level ?? 1) + 1);
         buttons.continueWin.textContent = `Next Level: ${nextLevel.name}`;
       } else {
@@ -351,12 +346,7 @@ export function createGameApp(elements) {
   }
 
   function continueNextStage() {
-    const levelConfig = getLevelConfig(state.level ?? 1);
-    const stages = levelConfig.stages ?? [];
-    const nextIndex = (state.stageIndex ?? 0) + 1;
-    if (nextIndex < stages.length) {
-      startStage(nextIndex, state.level ?? 1);
-    } else if ((state.level ?? 1) < 5) {
+    if ((state.level ?? 1) < 5) {
       startStage(0, (state.level ?? 1) + 1);
     } else {
       startStage(0, 1);
