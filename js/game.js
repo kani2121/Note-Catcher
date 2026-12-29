@@ -8,6 +8,7 @@ import {
 } from './state.js';
 import { getLevelConfig } from './levels.js';
 import { createInputController } from './input.js';
+import { createAudioController } from './audio.js';
 import { drawFrame, resizeCanvas } from './renderer.js';
 import { NoteState, pruneStaleNotes, resetNoteIdCounter } from './note.js';
 import { createSpawnerState, updateSpawner } from './spawner.js';
@@ -121,9 +122,17 @@ export function updateGame(state, input, deltaSeconds) {
   player.moveGlow += (speedRatio - player.moveGlow) * Math.min(1, deltaSeconds * 12);
   player.activeLane = findActiveLane(player.x, lanes);
 
+  // Visual beat pulse decay for rhythm feedback
+  if (typeof state.beatPulse === 'number' && state.beatPulse > 0) {
+    state.beatPulse = Math.max(0, state.beatPulse - deltaSeconds * 3.5);
+  }
+
   // Spawn and advance active notes using delta time, resolving each note only once
   if (state.spawner) {
-    updateSpawner(state, state.spawner, deltaSeconds);
+    const spawned = updateSpawner(state, state.spawner, deltaSeconds);
+    if (spawned) {
+      state.beatPulse = 1;
+    }
   }
   for (let i = 0; i < state.notes.length; i += 1) {
     const note = state.notes[i];
@@ -184,6 +193,7 @@ export function createGameApp(elements) {
   } = elements;
 
   const ctx = canvas.getContext('2d');
+  const audio = createAudioController();
   const state = createInitialState({
     width: canvas.width,
     height: canvas.height,
@@ -368,8 +378,16 @@ export function createGameApp(elements) {
     rafId = window.requestAnimationFrame(gameLoop);
   }
 
+  function handleMuteToggle() {
+    const isMuted = audio.toggleMute();
+    if (buttons.mute) {
+      buttons.mute.textContent = isMuted ? 'Muted' : 'Sound On';
+    }
+  }
+
   function bindButtons() {
     buttons.start.addEventListener('click', start);
+    if (buttons.mute) buttons.mute.addEventListener('click', handleMuteToggle);
     buttons.pause.addEventListener('click', pause);
     buttons.resume.addEventListener('click', resume);
     buttons.restartFromPause.addEventListener('click', start);
@@ -383,6 +401,7 @@ export function createGameApp(elements) {
 
   function unbindButtons() {
     buttons.start.removeEventListener('click', start);
+    if (buttons.mute) buttons.mute.removeEventListener('click', handleMuteToggle);
     buttons.pause.removeEventListener('click', pause);
     buttons.resume.removeEventListener('click', resume);
     buttons.restartFromPause.removeEventListener('click', start);
@@ -433,6 +452,7 @@ export function createGameApp(elements) {
     document.removeEventListener('visibilitychange', handleVisibilityChange);
     unbindButtons();
     inputController.cleanup();
+    audio.cleanup();
   }
 
   return {

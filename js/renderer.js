@@ -104,7 +104,7 @@ export function drawHudSpace(ctx, state) {
   ctx.restore();
 }
 
-export function drawPlayfield(ctx, playfield, lanes = [], level = 1, activeLane = -1) {
+export function drawPlayfield(ctx, playfield, lanes = [], level = 1, activeLane = -1, beatPulse = 0) {
   const { left, top, width, height, bottom, right } = playfield;
 
   ctx.save();
@@ -233,9 +233,9 @@ export function drawPlayfield(ctx, playfield, lanes = [], level = 1, activeLane 
 
   ctx.restore();
 
-  // Clear outer playfield boundary
-  ctx.strokeStyle = 'rgba(56, 189, 248, 0.5)';
-  ctx.lineWidth = 2;
+  // Clear outer playfield boundary with subtle beat pulse
+  ctx.strokeStyle = isNeon ? 'rgba(236, 72, 153, 0.55)' : 'rgba(56, 189, 248, 0.5)';
+  ctx.lineWidth = 2 + beatPulse * 2;
   ctx.beginPath();
   ctx.roundRect(left, top, width, height, 14);
   ctx.stroke();
@@ -336,7 +336,7 @@ export function drawFrame(ctx, state) {
     state.mode === GameMode.PLAYING ||
     state.mode === GameMode.PAUSED;
   const activeLane = showActive ? state.player.activeLane : -1;
-  drawPlayfield(ctx, state.playfield, state.lanes, state.level, activeLane);
+  drawPlayfield(ctx, state.playfield, state.lanes, state.level, activeLane, state.beatPulse ?? 0);
 
   if (
     state.mode === GameMode.PLAYING ||

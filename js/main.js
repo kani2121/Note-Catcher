@@ -32,6 +32,7 @@ function bootstrap() {
     },
     buttons: {
       start: getRequiredElement('start-btn'),
+      mute: getRequiredElement('mute-btn'),
       pause: getRequiredElement('pause-btn'),
       resume: getRequiredElement('resume-btn'),
       restartFromPause: getRequiredElement('restart-from-pause-btn'),
