@@ -1,0 +1,48 @@
+import { createGameApp } from './game.js';
+
+function getRequiredElement(id) {
+  const element = document.getElementById(id);
+  if (!element) {
+    throw new Error(`Missing required element: #${id}`);
+  }
+  return element;
+}
+
+function bootstrap() {
+  const app = createGameApp({
+    container: getRequiredElement('game-container'),
+    canvas: getRequiredElement('game-canvas'),
+    hud: getRequiredElement('hud'),
+    hudScore: getRequiredElement('hud-score'),
+    hudLives: getRequiredElement('hud-lives'),
+    hudTarget: getRequiredElement('hud-target'),
+    winScore: getRequiredElement('win-score'),
+    loseScore: getRequiredElement('lose-score'),
+    screens: {
+      menu: getRequiredElement('menu-screen'),
+      pause: getRequiredElement('pause-screen'),
+      win: getRequiredElement('win-screen'),
+      lose: getRequiredElement('lose-screen'),
+    },
+    buttons: {
+      start: getRequiredElement('start-btn'),
+      pause: getRequiredElement('pause-btn'),
+      resume: getRequiredElement('resume-btn'),
+      restartFromPause: getRequiredElement('restart-from-pause-btn'),
+      menuFromPause: getRequiredElement('menu-from-pause-btn'),
+      playAgainWin: getRequiredElement('play-again-win-btn'),
+      menuFromWin: getRequiredElement('menu-from-win-btn'),
+      retryLose: getRequiredElement('retry-lose-btn'),
+      menuFromLose: getRequiredElement('menu-from-lose-btn'),
+    },
+  });
+
+  app.init();
+  window.addEventListener('beforeunload', () => app.cleanup(), { once: true });
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', bootstrap, { once: true });
+} else {
+  bootstrap();
+}
