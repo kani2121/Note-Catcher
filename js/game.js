@@ -153,6 +153,10 @@ export function updateGame(state, input, deltaSeconds) {
       if (note.isBomb) {
         state.lives = 0;
         state.mode = GameMode.LOSE;
+      } else if (state.level === 3 && note.lane !== player.activeLane) {
+        // Level 3 color-match rule: catching a different lane color is an instant out.
+        state.lives = 0;
+        state.mode = GameMode.LOSE;
       } else if (note.isHazard) {
         recordMissedNote(state, note);
       } else {
