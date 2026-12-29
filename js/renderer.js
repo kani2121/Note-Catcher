@@ -299,7 +299,7 @@ export function drawPlayer(ctx, player, elapsedTime = 0, activeLaneColor = '#38b
   ctx.restore();
 }
 
-export function drawNotes(ctx, notes = [], lanes = []) {
+export function drawNotes(ctx, notes = [], lanes = [], level = 1) {
   for (let i = 0; i < notes.length; i += 1) {
     const note = notes[i];
     const lane = lanes[note.lane];
@@ -340,16 +340,19 @@ export function drawNotes(ctx, notes = [], lanes = []) {
       ctx.fill();
     }
 
-    // Sequence number inside the note (or 'B' / '!' for hazards)
+    // Sequence label inside the note (alphabets A, B, C... in Level 4)
+    const noteLabel = note.isBomb
+      ? '💣'
+      : note.isHazard
+        ? '!'
+        : level === 4
+          ? String.fromCharCode(64 + (((note.sequenceValue - 1) % 26) + 1))
+          : String(note.sequenceValue);
     ctx.fillStyle = note.isBomb || note.isHazard ? '#fef2f2' : '#0f172a';
     ctx.font = '800 13px system-ui, -apple-system, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(
-      note.isBomb ? '💣' : note.isHazard ? '!' : String(note.sequenceValue),
-      note.x,
-      note.y + 0.5
-    );
+    ctx.fillText(noteLabel, note.x, note.y + 0.5);
     ctx.restore();
   }
 }
@@ -395,7 +398,7 @@ export function drawFrame(ctx, state) {
     state.mode === GameMode.WIN ||
     state.mode === GameMode.LOSE
   ) {
-    drawNotes(ctx, state.notes, state.lanes);
+    drawNotes(ctx, state.notes, state.lanes, state.level);
     const laneColor = state.lanes[state.player.activeLane]?.color ?? '#38bdf8';
     drawPlayer(ctx, state.player, state.elapsedTime, laneColor);
     drawFeedback(ctx, state.scoring);

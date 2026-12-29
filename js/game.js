@@ -245,7 +245,10 @@ export function createGameApp(elements) {
     hudScore.textContent = String(state.score);
     hudAccuracy.textContent = `${getAccuracy(state)}%`;
     hudCombo.textContent = `${state.scoring?.multiplier ?? 1}x`;
-    hudNext.textContent = String(getExpectedSequence(state));
+    const nextVal = getExpectedSequence(state);
+    hudNext.textContent = state.level === 4
+      ? String.fromCharCode(64 + (((nextVal - 1) % 26) + 1))
+      : String(nextVal);
     hudLives.textContent = String(state.lives);
     const displayTime = typeof state.timeRemaining === 'number'
       ? state.timeRemaining
