@@ -5,6 +5,8 @@ import { NoteState, pruneStaleNotes, resetNoteIdCounter } from './note.js';
 import { createSpawnerState, updateSpawner } from './spawner.js';
 import {
   createScoringState,
+  getAccuracy,
+  getExpectedSequence,
   recordMissedNote,
   updateFeedback,
   validateAndScoreCatch,
@@ -119,8 +121,12 @@ export function createGameApp(elements) {
     canvas,
     hud,
     hudScore,
+    hudAccuracy,
+    hudCombo,
+    hudNext,
     hudLives,
-    hudTarget,
+    hudTimer,
+    hudFeedback,
     winScore,
     loseScore,
     screens,
@@ -147,6 +153,13 @@ export function createGameApp(elements) {
     },
   });
 
+  function formatTimer(totalSeconds) {
+    const secs = Math.max(0, Math.floor(totalSeconds));
+    const mins = Math.floor(secs / 60);
+    const rem = secs % 60;
+    return `${String(mins).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+  }
+
   function syncUI() {
     const isPlaying = state.mode === GameMode.PLAYING;
     const showHud = isPlaying || state.mode === GameMode.PAUSED;
@@ -158,8 +171,23 @@ export function createGameApp(elements) {
     screens.lose.classList.toggle('hidden', state.mode !== GameMode.LOSE);
 
     hudScore.textContent = String(state.score);
+    hudAccuracy.textContent = `${getAccuracy(state)}%`;
+    hudCombo.textContent = `${state.scoring?.multiplier ?? 1}x`;
+    hudNext.textContent = String(getExpectedSequence(state));
     hudLives.textContent = String(state.lives);
-    hudTarget.textContent = String(state.targetScore);
+    hudTimer.textContent = formatTimer(state.elapsedTime);
+
+    const fb = state.scoring?.feedback;
+    if (hudFeedback) {
+      if (fb) {
+        hudFeedback.textContent = fb.message;
+        hudFeedback.className = `hud-feedback ${fb.kind}`;
+      } else {
+        hudFeedback.textContent = '';
+        hudFeedback.className = 'hud-feedback hidden';
+      }
+    }
+
     winScore.textContent = String(state.score);
     loseScore.textContent = String(state.score);
   }
@@ -212,11 +240,16 @@ export function createGameApp(elements) {
     const prevMode = state.mode;
     const prevScore = state.score;
     const prevLives = state.lives;
+    const prevSec = Math.floor(state.elapsedTime);
+    const prevFb = state.scoring?.feedback?.message ?? '';
     updateGame(state, inputController.state, deltaSeconds);
+    const currFb = state.scoring?.feedback?.message ?? '';
     if (
       state.mode !== prevMode ||
       state.score !== prevScore ||
-      state.lives !== prevLives
+      state.lives !== prevLives ||
+      Math.floor(state.elapsedTime) !== prevSec ||
+      currFb !== prevFb
     ) {
       syncUI();
     }

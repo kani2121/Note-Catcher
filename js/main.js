@@ -14,8 +14,12 @@ function bootstrap() {
     canvas: getRequiredElement('game-canvas'),
     hud: getRequiredElement('hud'),
     hudScore: getRequiredElement('hud-score'),
+    hudAccuracy: getRequiredElement('hud-accuracy'),
+    hudCombo: getRequiredElement('hud-combo'),
+    hudNext: getRequiredElement('hud-next'),
     hudLives: getRequiredElement('hud-lives'),
-    hudTarget: getRequiredElement('hud-target'),
+    hudTimer: getRequiredElement('hud-timer'),
+    hudFeedback: getRequiredElement('hud-feedback'),
     winScore: getRequiredElement('win-score'),
     loseScore: getRequiredElement('lose-score'),
     screens: {

@@ -31,15 +31,30 @@
             <span id="hud-score" class="hud-value">0</span>
           </div>
           <div class="hud-item">
+            <span class="hud-label">Acc</span>
+            <span id="hud-accuracy" class="hud-value">100%</span>
+          </div>
+          <div class="hud-item">
+            <span class="hud-label">Combo</span>
+            <span id="hud-combo" class="hud-value">1x</span>
+          </div>
+          <div class="hud-item">
+            <span class="hud-label">Next</span>
+            <span id="hud-next" class="hud-value hud-next">1</span>
+          </div>
+          <div class="hud-item">
             <span class="hud-label">Lives</span>
             <span id="hud-lives" class="hud-value">3</span>
           </div>
           <div class="hud-item">
-            <span class="hud-label">Target</span>
-            <span id="hud-target" class="hud-value">20</span>
+            <span class="hud-label">Time</span>
+            <span id="hud-timer" class="hud-value">00:00</span>
           </div>
         </div>
-        <button id="pause-btn" class="btn btn-small" type="button" aria-label="Pause game">Pause</button>
+        <div class="hud-right">
+          <span id="hud-feedback" class="hud-feedback hidden"></span>
+          <button id="pause-btn" class="btn btn-small" type="button" aria-label="Pause game">Pause</button>
+        </div>
       </header>
 
       <!-- Pause Screen Overlay -->
