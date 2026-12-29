@@ -200,7 +200,102 @@ export const LEVEL_2_NEON_BEAT_CITY = Object.freeze({
   ]),
 });
 
-export const LEVELS = Object.freeze([LEVEL_1_MELODY_GARDEN, LEVEL_2_NEON_BEAT_CITY]);
+export const LEVEL_3_SOLAR_COAST = Object.freeze({
+  id: 3,
+  name: 'Solar Coast',
+  theme: 'sunset',
+  targetScore: 10,
+  initialLives: 6,
+  bpm: 58,
+  beatsPerSpawn: 1,
+  baseSpeed: 155,
+  initialDelayBeats: 0.75,
+  laneColors: Object.freeze([
+    '#fb7185', // Coral sunset
+    '#fdba74', // Warm peach
+    '#fde047', // Solar gold
+    '#2dd4bf', // Ocean aqua
+  ]),
+  stages: Object.freeze([
+    {
+      stage: 1,
+      name: 'Golden Tide',
+      sequenceLength: 4,
+      targetScore: 10,
+      bpm: 58,
+      baseSpeed: 155,
+      patterns: [
+        {
+          name: 'golden-tide',
+          steps: [
+            { lane: 0, sequenceValue: 1, type: NoteType.STANDARD },
+            { lane: 1, sequenceValue: 2, type: NoteType.STANDARD },
+            { lane: 2, sequenceValue: 3, type: NoteType.STANDARD },
+            { lane: 3, sequenceValue: 4, type: NoteType.BONUS },
+          ],
+        },
+      ],
+    },
+    {
+      stage: 2,
+      name: 'Coral Breeze',
+      sequenceLength: 5,
+      targetScore: 15,
+      bpm: 64,
+      baseSpeed: 170,
+      patterns: [
+        {
+          name: 'coral-breeze',
+          steps: [
+            { lane: 3, sequenceValue: 1, type: NoteType.STANDARD },
+            { lane: 2, sequenceValue: 2, type: NoteType.STANDARD },
+            { lane: 1, sequenceValue: 3, type: NoteType.STANDARD },
+            { lane: 2, sequenceValue: 4, type: NoteType.STANDARD },
+            { lane: 0, sequenceValue: 5, type: NoteType.BONUS },
+          ],
+        },
+      ],
+    },
+    {
+      stage: 3,
+      name: 'Horizon Drift',
+      sequenceLength: 6,
+      targetScore: 20,
+      bpm: 70,
+      baseSpeed: 185,
+      patterns: [
+        {
+          name: 'horizon-drift',
+          steps: [
+            { lane: 0, sequenceValue: 1, type: NoteType.STANDARD },
+            { lane: 2, sequenceValue: 2, type: NoteType.STANDARD },
+            { lane: 1, sequenceValue: 3, type: NoteType.STANDARD },
+            { lane: 3, sequenceValue: 4, type: NoteType.STANDARD },
+            { lane: 2, sequenceValue: 5, type: NoteType.STANDARD },
+            { lane: 3, sequenceValue: 6, type: NoteType.BONUS },
+          ],
+        },
+      ],
+    },
+  ]),
+  patterns: Object.freeze([
+    {
+      name: 'golden-tide',
+      steps: [
+        { lane: 0, sequenceValue: 1, type: NoteType.STANDARD },
+        { lane: 1, sequenceValue: 2, type: NoteType.STANDARD },
+        { lane: 2, sequenceValue: 3, type: NoteType.STANDARD },
+        { lane: 3, sequenceValue: 4, type: NoteType.BONUS },
+      ],
+    },
+  ]),
+});
+
+export const LEVELS = Object.freeze([
+  LEVEL_1_MELODY_GARDEN,
+  LEVEL_2_NEON_BEAT_CITY,
+  LEVEL_3_SOLAR_COAST,
+]);
 
 export function getLevelConfig(levelId = 1) {
   return LEVELS.find((level) => level.id === levelId) ?? LEVEL_1_MELODY_GARDEN;

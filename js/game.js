@@ -272,6 +272,8 @@ export function createGameApp(elements) {
         buttons.continueWin.textContent = `Next Stage: ${stages[nextIndex].name}`;
       } else if ((state.level ?? 1) === 1) {
         buttons.continueWin.textContent = 'Next Level: Neon Beat City';
+      } else if ((state.level ?? 1) === 2) {
+        buttons.continueWin.textContent = 'Next Level: Solar Coast';
       } else {
         buttons.continueWin.textContent = 'Play Again from Level 1';
       }
@@ -317,6 +319,10 @@ export function createGameApp(elements) {
     startStage(0, 2);
   }
 
+  function startLevel3() {
+    startStage(0, 3);
+  }
+
   function continueNextStage() {
     const levelConfig = getLevelConfig(state.level ?? 1);
     const stages = levelConfig.stages ?? [];
@@ -325,6 +331,8 @@ export function createGameApp(elements) {
       startStage(nextIndex, state.level ?? 1);
     } else if ((state.level ?? 1) === 1) {
       startStage(0, 2);
+    } else if ((state.level ?? 1) === 2) {
+      startStage(0, 3);
     } else {
       startStage(0, 1);
     }
@@ -408,6 +416,7 @@ export function createGameApp(elements) {
   function bindButtons() {
     buttons.start.addEventListener('click', start);
     if (buttons.startLevel2) buttons.startLevel2.addEventListener('click', startLevel2);
+    if (buttons.startLevel3) buttons.startLevel3.addEventListener('click', startLevel3);
     if (buttons.mute) buttons.mute.addEventListener('click', handleMuteToggle);
     buttons.pause.addEventListener('click', pause);
     buttons.resume.addEventListener('click', resume);
@@ -423,6 +432,7 @@ export function createGameApp(elements) {
   function unbindButtons() {
     buttons.start.removeEventListener('click', start);
     if (buttons.startLevel2) buttons.startLevel2.removeEventListener('click', startLevel2);
+    if (buttons.startLevel3) buttons.startLevel3.removeEventListener('click', startLevel3);
     if (buttons.mute) buttons.mute.removeEventListener('click', handleMuteToggle);
     buttons.pause.removeEventListener('click', pause);
     buttons.resume.removeEventListener('click', resume);

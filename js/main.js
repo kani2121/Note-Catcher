@@ -33,6 +33,7 @@ function bootstrap() {
     buttons: {
       start: getRequiredElement('start-btn'),
       startLevel2: getRequiredElement('start-level2-btn'),
+      startLevel3: getRequiredElement('start-level3-btn'),
       mute: getRequiredElement('mute-btn'),
       pause: getRequiredElement('pause-btn'),
       resume: getRequiredElement('resume-btn'),

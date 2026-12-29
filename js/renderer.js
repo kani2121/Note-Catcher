@@ -27,9 +27,14 @@ export function clearCanvas(ctx, width, height) {
 
 export function drawBackground(ctx, width, height, elapsedTime, theme = 'garden') {
   const isNeon = theme === 'neon';
+  const isSunset = theme === 'sunset';
 
   const gradient = ctx.createLinearGradient(0, 0, 0, height);
-  if (isNeon) {
+  if (isSunset) {
+    gradient.addColorStop(0, '#2b1055');
+    gradient.addColorStop(0.5, '#7c2d52');
+    gradient.addColorStop(1, '#c2410c');
+  } else if (isNeon) {
     gradient.addColorStop(0, '#090314');
     gradient.addColorStop(0.55, '#190a2e');
     gradient.addColorStop(1, '#261042');
@@ -49,8 +54,22 @@ export function drawBackground(ctx, width, height, elapsedTime, theme = 'garden'
     height * 0.45,
     width * 0.55
   );
-  glow.addColorStop(0, isNeon ? 'rgba(236, 72, 153, 0.16)' : 'rgba(52, 211, 153, 0.14)');
-  glow.addColorStop(1, isNeon ? 'rgba(236, 72, 153, 0)' : 'rgba(52, 211, 153, 0)');
+  glow.addColorStop(
+    0,
+    isSunset
+      ? 'rgba(253, 186, 116, 0.22)'
+      : isNeon
+        ? 'rgba(236, 72, 153, 0.16)'
+        : 'rgba(52, 211, 153, 0.14)'
+  );
+  glow.addColorStop(
+    1,
+    isSunset
+      ? 'rgba(253, 186, 116, 0)'
+      : isNeon
+        ? 'rgba(236, 72, 153, 0)'
+        : 'rgba(52, 211, 153, 0)'
+  );
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, width, height);
 
@@ -213,20 +232,33 @@ export function drawPlayfield(ctx, playfield, lanes = [], level = 1, activeLane 
 
   // Subtle level badge in the top-left corner of the arena
   const isNeon = level === 2;
-  ctx.fillStyle = isNeon ? 'rgba(25, 10, 46, 0.85)' : 'rgba(7, 27, 24, 0.82)';
-  ctx.strokeStyle = isNeon ? 'rgba(236, 72, 153, 0.55)' : 'rgba(52, 211, 153, 0.5)';
+  const isSunset = level === 3;
+  ctx.fillStyle = isSunset
+    ? 'rgba(67, 20, 48, 0.85)'
+    : isNeon
+      ? 'rgba(25, 10, 46, 0.85)'
+      : 'rgba(7, 27, 24, 0.82)';
+  ctx.strokeStyle = isSunset
+    ? 'rgba(253, 186, 116, 0.65)'
+    : isNeon
+      ? 'rgba(236, 72, 153, 0.55)'
+      : 'rgba(52, 211, 153, 0.5)';
   ctx.lineWidth = 1;
   ctx.beginPath();
   ctx.roundRect(left + 12, top + 16, 196, 22, 11);
   ctx.fill();
   ctx.stroke();
 
-  ctx.fillStyle = isNeon ? '#fae8ff' : '#d1fae5';
+  ctx.fillStyle = isSunset ? '#ffedd5' : isNeon ? '#fae8ff' : '#d1fae5';
   ctx.font = '700 11px system-ui, -apple-system, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(
-    isNeon ? `LEVEL ${level} · NEON BEAT CITY` : `LEVEL ${level} · MELODY GARDEN`,
+    isSunset
+      ? `LEVEL ${level} · SOLAR COAST`
+      : isNeon
+        ? `LEVEL ${level} · NEON BEAT CITY`
+        : `LEVEL ${level} · MELODY GARDEN`,
     left + 110,
     top + 27
   );
@@ -349,7 +381,7 @@ export function drawFeedback(ctx, scoring) {
 
 export function drawFrame(ctx, state) {
   clearCanvas(ctx, state.width, state.height);
-  const theme = state.level === 2 ? 'neon' : 'garden';
+  const theme = state.level === 3 ? 'sunset' : state.level === 2 ? 'neon' : 'garden';
   drawBackground(ctx, state.width, state.height, state.elapsedTime, theme);
   drawHudSpace(ctx, state);
   const showActive =
