@@ -113,11 +113,11 @@ export const LEVEL_2_NEON_BEAT_CITY = Object.freeze({
   id: 2,
   name: 'Neon Beat City',
   theme: 'neon',
-  targetScore: 12,
-  initialLives: 5,
-  bpm: 60,
+  targetScore: 10,
+  initialLives: 6,
+  bpm: 56,
   beatsPerSpawn: 1,
-  baseSpeed: 165,
+  baseSpeed: 155,
   initialDelayBeats: 0.75,
   laneColors: Object.freeze([
     '#22d3ee', // Electric cyan
@@ -130,9 +130,9 @@ export const LEVEL_2_NEON_BEAT_CITY = Object.freeze({
       stage: 1,
       name: 'Skyline Pulse',
       sequenceLength: 4,
-      targetScore: 12,
-      bpm: 60,
-      baseSpeed: 165,
+      targetScore: 10,
+      bpm: 56,
+      baseSpeed: 155,
       patterns: [
         {
           name: 'skyline-cross',
@@ -149,9 +149,9 @@ export const LEVEL_2_NEON_BEAT_CITY = Object.freeze({
       stage: 2,
       name: 'Neon Overdrive',
       sequenceLength: 5,
-      targetScore: 18,
-      bpm: 66,
-      baseSpeed: 180,
+      targetScore: 15,
+      bpm: 62,
+      baseSpeed: 170,
       patterns: [
         {
           name: 'overdrive-switch',
@@ -169,9 +169,9 @@ export const LEVEL_2_NEON_BEAT_CITY = Object.freeze({
       stage: 3,
       name: 'Cyber Finale',
       sequenceLength: 6,
-      targetScore: 25,
-      bpm: 72,
-      baseSpeed: 195,
+      targetScore: 20,
+      bpm: 68,
+      baseSpeed: 185,
       patterns: [
         {
           name: 'cyber-finale',
