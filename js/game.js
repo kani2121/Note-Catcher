@@ -1,4 +1,4 @@
-import { GameMode, createInitialState, resetStateForPlay, setGameMode } from './state.js';
+import { GameMode, createArenaLanes, createInitialState, resetStateForPlay, setGameMode } from './state.js';
 import { getLevelConfig } from './levels.js';
 import { createInputController } from './input.js';
 import { drawFrame, resizeCanvas } from './renderer.js';
@@ -197,8 +197,8 @@ export function createGameApp(elements) {
     loseAccuracy.textContent = `${getAccuracy(state)}%`;
   }
 
-  function startStage(stageIndex = 0) {
-    const levelConfig = getLevelConfig(1);
+  function startStage(stageIndex = 0, levelId = state.level ?? 1) {
+    const levelConfig = getLevelConfig(levelId);
     const stages = levelConfig.stages ?? [];
     const safeIndex = Math.max(0, Math.min(stageIndex, Math.max(0, stages.length - 1)));
     const stageConfig = stages[safeIndex] ?? null;
@@ -208,10 +208,13 @@ export function createGameApp(elements) {
       targetScore: stageConfig?.targetScore ?? levelConfig.targetScore,
       initialLives: levelConfig.initialLives,
     });
+    state.level = levelConfig.id;
+    state.levelName = levelConfig.name;
+    state.lanes = createArenaLanes(state.playfield, 4, levelConfig.laneColors);
     state.stageIndex = safeIndex;
     state.stageName = stageConfig?.name ?? levelConfig.name;
     state.spawner = createSpawnerState({
-      difficulty: 'beginner',
+      difficulty: levelConfig.id >= 2 ? 'normal' : 'beginner',
       bpm: stageConfig?.bpm ?? levelConfig.bpm,
       beatsPerSpawn: levelConfig.beatsPerSpawn,
       baseSpeed: stageConfig?.baseSpeed ?? levelConfig.baseSpeed,
@@ -225,17 +228,19 @@ export function createGameApp(elements) {
   }
 
   function start() {
-    startStage(0);
+    startStage(0, 1);
   }
 
   function continueNextStage() {
-    const levelConfig = getLevelConfig(1);
+    const levelConfig = getLevelConfig(state.level ?? 1);
     const stages = levelConfig.stages ?? [];
     const nextIndex = (state.stageIndex ?? 0) + 1;
     if (nextIndex < stages.length) {
-      startStage(nextIndex);
+      startStage(nextIndex, state.level ?? 1);
+    } else if ((state.level ?? 1) === 1) {
+      startStage(0, 2);
     } else {
-      startStage(0);
+      startStage(0, 1);
     }
   }
 
