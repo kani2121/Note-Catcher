@@ -3,6 +3,12 @@ import { createInputController } from './input.js';
 import { drawFrame, resizeCanvas } from './renderer.js';
 import { NoteState, pruneStaleNotes, resetNoteIdCounter } from './note.js';
 import { createSpawnerState, updateSpawner } from './spawner.js';
+import {
+  createScoringState,
+  recordMissedNote,
+  updateFeedback,
+  validateAndScoreCatch,
+} from './scoring.js';
 
 export function findActiveLane(x, lanes) {
   if (!lanes || lanes.length === 0) return 0;
@@ -91,13 +97,14 @@ export function updateGame(state, input, deltaSeconds) {
 
     if (isNoteCaught(note, player)) {
       note.state = NoteState.CAUGHT;
-      state.score += note.points ?? 1;
+      validateAndScoreCatch(state, note);
     } else if (note.y - note.radius > playfield.bottom) {
       note.state = NoteState.MISSED;
-      state.lives = Math.max(0, state.lives - 1);
+      recordMissedNote(state, note);
     }
   }
   pruneStaleNotes(state.notes, playfield.bottom);
+  updateFeedback(state, deltaSeconds);
 
   if (state.score >= state.targetScore) {
     state.mode = GameMode.WIN;
@@ -161,6 +168,7 @@ export function createGameApp(elements) {
     resetNoteIdCounter();
     resetStateForPlay(state);
     state.spawner = createSpawnerState();
+    state.scoring = createScoringState();
     inputController.reset();
     syncUI();
   }

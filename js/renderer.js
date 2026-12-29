@@ -269,6 +269,29 @@ export function drawNotes(ctx, notes = [], lanes = []) {
   }
 }
 
+export function drawFeedback(ctx, scoring) {
+  const fb = scoring?.feedback;
+  if (!fb) return;
+
+  const alpha = Math.max(0, Math.min(1, fb.timer / fb.duration));
+  const color = fb.kind === 'correct'
+    ? '#34d399'
+    : fb.kind === 'wrong'
+      ? '#fb7185'
+      : '#fbbf24';
+
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.font = '800 18px system-ui, -apple-system, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = color;
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.7)';
+  ctx.shadowBlur = 8;
+  ctx.fillText(fb.message, fb.x, fb.y - (1 - alpha) * 24);
+  ctx.restore();
+}
+
 export function drawFrame(ctx, state) {
   clearCanvas(ctx, state.width, state.height);
   drawBackground(ctx, state.width, state.height, state.elapsedTime);
@@ -288,5 +311,6 @@ export function drawFrame(ctx, state) {
     drawNotes(ctx, state.notes, state.lanes);
     const laneColor = state.lanes[state.player.activeLane]?.color ?? '#38bdf8';
     drawPlayer(ctx, state.player, state.elapsedTime, laneColor);
+    drawFeedback(ctx, state.scoring);
   }
 }
