@@ -18,6 +18,27 @@ export function findActiveLane(x, lanes) {
   return closestIndex;
 }
 
+export function getCatcherBounds(player) {
+  const halfW = player.width / 2;
+  const halfH = player.height / 2;
+  return {
+    left: player.x - halfW,
+    right: player.x + halfW,
+    top: player.y - halfH,
+    bottom: player.y + halfH,
+  };
+}
+
+export function isNoteCaught(note, player) {
+  if (!note || note.state !== NoteState.ACTIVE) return false;
+  const box = getCatcherBounds(player);
+  const closestX = Math.max(box.left, Math.min(note.x, box.right));
+  const closestY = Math.max(box.top, Math.min(note.y, box.bottom));
+  const dx = note.x - closestX;
+  const dy = note.y - closestY;
+  return dx * dx + dy * dy <= note.radius * note.radius;
+}
+
 export function updateGame(state, input, deltaSeconds) {
   if (state.mode !== GameMode.PLAYING) return;
 
@@ -58,19 +79,31 @@ export function updateGame(state, input, deltaSeconds) {
   player.moveGlow += (speedRatio - player.moveGlow) * Math.min(1, deltaSeconds * 12);
   player.activeLane = findActiveLane(player.x, lanes);
 
-  // Spawn and advance active notes
+  // Spawn and advance active notes using delta time, resolving each note only once
   if (state.spawner) {
     updateSpawner(state, state.spawner, deltaSeconds);
   }
   for (let i = 0; i < state.notes.length; i += 1) {
     const note = state.notes[i];
     if (note.state !== NoteState.ACTIVE) continue;
+
     note.y += note.speed * deltaSeconds;
-    if (note.y - note.radius > playfield.bottom) {
+
+    if (isNoteCaught(note, player)) {
+      note.state = NoteState.CAUGHT;
+      state.score += note.points ?? 1;
+    } else if (note.y - note.radius > playfield.bottom) {
       note.state = NoteState.MISSED;
+      state.lives = Math.max(0, state.lives - 1);
     }
   }
   pruneStaleNotes(state.notes, playfield.bottom);
+
+  if (state.score >= state.targetScore) {
+    state.mode = GameMode.WIN;
+  } else if (state.lives <= 0) {
+    state.mode = GameMode.LOSE;
+  }
 }
 
 export function createGameApp(elements) {
@@ -168,7 +201,17 @@ export function createGameApp(elements) {
     const deltaSeconds = Math.min((timestamp - lastTimestamp) / 1000, 0.05);
     lastTimestamp = timestamp;
 
+    const prevMode = state.mode;
+    const prevScore = state.score;
+    const prevLives = state.lives;
     updateGame(state, inputController.state, deltaSeconds);
+    if (
+      state.mode !== prevMode ||
+      state.score !== prevScore ||
+      state.lives !== prevLives
+    ) {
+      syncUI();
+    }
     if (ctx) {
       drawFrame(ctx, state);
     }
