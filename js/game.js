@@ -48,10 +48,33 @@ export function isNoteCaught(note, player) {
   return dx * dx + dy * dy <= note.radius * note.radius;
 }
 
+export function updateStageGeometry(state) {
+  const { playfield, lanes, level, elapsedTime } = state;
+  if (!lanes || lanes.length === 0) return;
+
+  const laneCount = lanes.length;
+  // Level 2 introduces gentle, safe horizontal stage shifting.
+  const shiftAmount = level === 2 ? Math.sin(elapsedTime * 0.9) * 24 : 0;
+  const maxUsableWidth = playfield.width - Math.abs(shiftAmount) * 2;
+  const laneWidth = Math.max(80, maxUsableWidth / laneCount);
+  const startLeft = playfield.left + (playfield.width - laneWidth * laneCount) / 2 + shiftAmount;
+
+  for (let i = 0; i < laneCount; i += 1) {
+    const lane = lanes[i];
+    const left = Math.max(playfield.left, Math.min(startLeft + laneWidth * i, playfield.right - laneWidth));
+    const right = Math.min(playfield.right, left + laneWidth);
+    lane.left = left;
+    lane.right = right;
+    lane.width = right - left;
+    lane.centerX = left + lane.width / 2;
+  }
+}
+
 export function updateGame(state, input, deltaSeconds) {
   if (state.mode !== GameMode.PLAYING) return;
 
   state.elapsedTime += deltaSeconds;
+  updateStageGeometry(state);
 
   const { player, playfield, lanes } = state;
   const halfWidth = player.width / 2;
@@ -97,6 +120,10 @@ export function updateGame(state, input, deltaSeconds) {
     if (note.state !== NoteState.ACTIVE) continue;
 
     note.y += note.speed * deltaSeconds;
+    const activeLaneObj = lanes[note.lane];
+    if (activeLaneObj && Number.isFinite(activeLaneObj.centerX)) {
+      note.x = activeLaneObj.centerX;
+    }
 
     if (isNoteCaught(note, player)) {
       note.state = NoteState.CAUGHT;
