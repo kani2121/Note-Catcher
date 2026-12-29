@@ -5,6 +5,7 @@ export function createScoringState(config = {}) {
     streak: 0,
     maxStreak: 0,
     multiplier: 1,
+    mistakePenalty: config.mistakePenalty ?? 1,
     correctCount: 0,
     wrongCount: 0,
     missedCount: 0,
@@ -86,36 +87,39 @@ export function validateAndScoreCatch(state, note) {
     return { valid: true, points, multiplier };
   }
 
-  // Wrong sequence catch: reject scoring, reset streak & multiplier, deduct a life
+  // Wrong sequence catch: reject scoring, apply penalty, reset streak & multiplier
   state.scoring.streak = 0;
   state.scoring.multiplier = 1;
   state.scoring.wrongCount += 1;
+  const penalty = state.scoring.mistakePenalty ?? 0;
+  state.score = Math.max(0, state.score - penalty);
   state.lives = Math.max(0, state.lives - 1);
-  setFeedback(
-    state,
-    'wrong',
-    `WRONG! Need ${expected}`,
-    note.x,
-    state.player.y - 34
-  );
-  return { valid: false, points: 0, multiplier: 1 };
+  const wrongMsg = penalty > 0
+    ? `WRONG! -${penalty} (Need ${expected})`
+    : `WRONG! Need ${expected}`;
+  setFeedback(state, 'wrong', wrongMsg, note.x, state.player.y - 34);
+  return { valid: false, points: -penalty, multiplier: 1 };
 }
 
 export function recordMissedNote(state, note) {
   if (note.id && state.scoring?.scoredNoteIds.has(note.id)) {
-    return;
+    return false;
   }
   if (note.id && state.scoring) {
     state.scoring.scoredNoteIds.add(note.id);
   }
 
   state.lives = Math.max(0, state.lives - 1);
-  if (!state.scoring) return;
+  if (!state.scoring) return true;
 
+  const penalty = state.scoring.mistakePenalty ?? 0;
+  state.score = Math.max(0, state.score - penalty);
   state.scoring.streak = 0;
   state.scoring.multiplier = 1;
   state.scoring.missedCount += 1;
-  setFeedback(state, 'missed', 'MISSED!', note.x, state.playfield.bottom - 56);
+  const missMsg = penalty > 0 ? `MISSED! -${penalty}` : 'MISSED!';
+  setFeedback(state, 'missed', missMsg, note.x, state.playfield.bottom - 56);
+  return true;
 }
 
 export function updateFeedback(state, deltaSeconds) {
