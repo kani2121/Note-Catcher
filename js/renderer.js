@@ -273,11 +273,13 @@ export function drawNotes(ctx, notes = [], lanes = []) {
   for (let i = 0; i < notes.length; i += 1) {
     const note = notes[i];
     const lane = lanes[note.lane];
-    const baseColor = note.type === 'bonus'
-      ? '#fbbf24'
-      : note.type === 'fast'
-        ? '#fb7185'
-        : lane?.color ?? '#38bdf8';
+    const baseColor = note.isHazard
+      ? '#ef4444'
+      : note.type === 'bonus'
+        ? '#fbbf24'
+        : note.type === 'fast'
+          ? '#fb7185'
+          : lane?.color ?? '#38bdf8';
 
     ctx.save();
     ctx.fillStyle = baseColor;
@@ -292,12 +294,12 @@ export function drawNotes(ctx, notes = [], lanes = []) {
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
     ctx.stroke();
 
-    // Sequence number inside the note for clear order readability
-    ctx.fillStyle = '#0f172a';
+    // Sequence number inside the note (or '!' for stage hazards)
+    ctx.fillStyle = note.isHazard ? '#fef2f2' : '#0f172a';
     ctx.font = '800 13px system-ui, -apple-system, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(String(note.sequenceValue), note.x, note.y + 0.5);
+    ctx.fillText(note.isHazard ? '!' : String(note.sequenceValue), note.x, note.y + 0.5);
     ctx.restore();
   }
 }

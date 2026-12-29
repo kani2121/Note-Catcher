@@ -74,6 +74,9 @@ export function updateGame(state, input, deltaSeconds) {
   if (state.mode !== GameMode.PLAYING) return;
 
   state.elapsedTime += deltaSeconds;
+  if (typeof state.timeRemaining === 'number' && Number.isFinite(state.timeRemaining)) {
+    state.timeRemaining = Math.max(0, state.timeRemaining - deltaSeconds);
+  }
   updateStageGeometry(state);
 
   const { player, playfield, lanes } = state;
@@ -127,10 +130,17 @@ export function updateGame(state, input, deltaSeconds) {
 
     if (isNoteCaught(note, player)) {
       note.state = NoteState.CAUGHT;
-      validateAndScoreCatch(state, note);
+      if (note.isHazard) {
+        recordMissedNote(state, note);
+      } else {
+        validateAndScoreCatch(state, note);
+      }
     } else if (note.y - note.radius > playfield.bottom) {
       note.state = NoteState.MISSED;
-      recordMissedNote(state, note);
+      // Dodging a hazard avoids penalty; missing a normal note applies a mistake penalty.
+      if (!note.isHazard) {
+        recordMissedNote(state, note);
+      }
     }
   }
   pruneStaleNotes(state.notes, playfield.bottom);
@@ -138,7 +148,10 @@ export function updateGame(state, input, deltaSeconds) {
 
   if (state.score >= state.targetScore) {
     state.mode = GameMode.WIN;
-  } else if (state.lives <= 0) {
+  } else if (
+    state.lives <= 0 ||
+    (typeof state.timeRemaining === 'number' && state.timeRemaining <= 0)
+  ) {
     state.mode = GameMode.LOSE;
   }
 }
@@ -205,7 +218,14 @@ export function createGameApp(elements) {
     hudCombo.textContent = `${state.scoring?.multiplier ?? 1}x`;
     hudNext.textContent = String(getExpectedSequence(state));
     hudLives.textContent = String(state.lives);
-    hudTimer.textContent = formatTimer(state.elapsedTime);
+    const displayTime = typeof state.timeRemaining === 'number'
+      ? state.timeRemaining
+      : state.elapsedTime;
+    hudTimer.textContent = formatTimer(displayTime);
+    hudTimer.classList.toggle(
+      'timer-low',
+      typeof state.timeRemaining === 'number' && state.timeRemaining <= 10
+    );
 
     const fb = state.scoring?.feedback;
     if (hudFeedback) {
@@ -240,6 +260,7 @@ export function createGameApp(elements) {
     state.lanes = createArenaLanes(state.playfield, 4, levelConfig.laneColors);
     state.stageIndex = safeIndex;
     state.stageName = stageConfig?.name ?? levelConfig.name;
+    state.timeRemaining = stageConfig?.timeLimit ?? (levelConfig.id >= 2 ? 50 : 60);
     state.spawner = createSpawnerState({
       difficulty: levelConfig.id >= 2 ? 'normal' : 'beginner',
       bpm: stageConfig?.bpm ?? levelConfig.bpm,
@@ -311,15 +332,20 @@ export function createGameApp(elements) {
     const prevMode = state.mode;
     const prevScore = state.score;
     const prevLives = state.lives;
-    const prevSec = Math.floor(state.elapsedTime);
+    const prevSec = Math.floor(
+      typeof state.timeRemaining === 'number' ? state.timeRemaining : state.elapsedTime
+    );
     const prevFb = state.scoring?.feedback?.message ?? '';
     updateGame(state, inputController.state, deltaSeconds);
+    const currSec = Math.floor(
+      typeof state.timeRemaining === 'number' ? state.timeRemaining : state.elapsedTime
+    );
     const currFb = state.scoring?.feedback?.message ?? '';
     if (
       state.mode !== prevMode ||
       state.score !== prevScore ||
       state.lives !== prevLives ||
-      Math.floor(state.elapsedTime) !== prevSec ||
+      currSec !== prevSec ||
       currFb !== prevFb
     ) {
       syncUI();
