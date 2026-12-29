@@ -6,15 +6,15 @@ export const LEVEL_1_MELODY_GARDEN = Object.freeze({
   theme: 'garden',
   targetScore: 15,
   initialLives: 4,
-  bpm: 56,
+  bpm: 70,
   beatsPerSpawn: 1,
-  baseSpeed: 165,
-  initialDelayBeats: 0.75,
+  baseSpeed: 195,
+  initialDelayBeats: 0.6,
   laneColors: Object.freeze([
-    '#34d399', // Mint leaf
-    '#2dd4bf', // Garden teal
-    '#60a5fa', // Dewdrop blue
-    '#fbbf24', // Sunbeam amber
+    '#4ade80', // Bright meadow green
+    '#facc15', // Sunbeam yellow
+    '#fb923c', // Warm marigold
+    '#34d399', // Fresh emerald
   ]),
   stages: Object.freeze([
     {
@@ -22,8 +22,8 @@ export const LEVEL_1_MELODY_GARDEN = Object.freeze({
       name: 'Morning Bloom',
       sequenceLength: 4,
       targetScore: 10,
-      bpm: 56,
-      baseSpeed: 165,
+      bpm: 70,
+      baseSpeed: 195,
       patterns: [
         {
           name: 'morning-bloom',
@@ -41,8 +41,8 @@ export const LEVEL_1_MELODY_GARDEN = Object.freeze({
       name: 'Gentle Breeze',
       sequenceLength: 5,
       targetScore: 20,
-      bpm: 64,
-      baseSpeed: 185,
+      bpm: 78,
+      baseSpeed: 215,
       patterns: [
         {
           name: 'gentle-breeze',
@@ -61,8 +61,8 @@ export const LEVEL_1_MELODY_GARDEN = Object.freeze({
       name: 'Petal Cascade',
       sequenceLength: 6,
       targetScore: 32,
-      bpm: 74,
-      baseSpeed: 210,
+      bpm: 86,
+      baseSpeed: 235,
       patterns: [
         {
           name: 'petal-cascade',
