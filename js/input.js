@@ -1,4 +1,4 @@
-export function createInputController(targetElement, { onPauseToggle } = {}) {
+export function createInputController(targetElement, { onPauseToggle, logicalWidth = 900 } = {}) {
   const input = {
     left: false,
     right: false,
@@ -30,7 +30,7 @@ export function createInputController(targetElement, { onPauseToggle } = {}) {
     if (!targetElement) return;
     const rect = targetElement.getBoundingClientRect();
     if (rect.width <= 0) return;
-    input.pointerX = ((event.clientX - rect.left) / rect.width) * targetElement.width;
+    input.pointerX = ((event.clientX - rect.left) / rect.width) * logicalWidth;
   }
 
   function handlePointerDown(event) {

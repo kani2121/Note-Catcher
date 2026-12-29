@@ -7,18 +7,19 @@ export function updateGame(state, input, deltaSeconds) {
 
   state.elapsedTime += deltaSeconds;
 
-  const { player } = state;
+  const { player, playfield } = state;
   const halfWidth = player.width / 2;
+  const minX = playfield.left + halfWidth;
+  const maxX = playfield.right - halfWidth;
 
   if (input.pointerActive && input.pointerX !== null) {
-    const scale = state.width > 0 ? input.pointerX : player.x;
-    player.x = Math.min(Math.max(scale, halfWidth), state.width - halfWidth);
+    player.x = Math.min(Math.max(input.pointerX, minX), maxX);
   } else {
     let direction = 0;
     if (input.left) direction -= 1;
     if (input.right) direction += 1;
     player.x += direction * player.speed * deltaSeconds;
-    player.x = Math.min(Math.max(player.x, halfWidth), state.width - halfWidth);
+    player.x = Math.min(Math.max(player.x, minX), maxX);
   }
 }
 
@@ -46,6 +47,7 @@ export function createGameApp(elements) {
   let lastTimestamp = 0;
 
   const inputController = createInputController(canvas, {
+    logicalWidth: state.width,
     onPauseToggle: () => {
       if (state.mode === GameMode.PLAYING) {
         pause();
